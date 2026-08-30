@@ -51,6 +51,12 @@ Things learned the hard way, all of which have tests pinning them:
   week 10 has ~110. Rest-of-season sums the weekly rows and falls back to prorating the
   season row, flagged as an estimate.
 - **`adp_dd_ppr` uses 1000.0 as an "undrafted" sentinel** (and 999.0 for K/DEF).
+- **Bye weeks come from `game_id`, not `opponent`.** A team that is off still gets a
+  projection row for every player, so absence proves nothing. `opponent` is filled in only
+  for players Sleeper actually projects — Mahomes has one, his backups do not — while
+  `game_id` is on every row for a team that plays and null on all of them when it is off.
+  Read it as a majority, not an absolute: a player who joins a team mid-season carries his
+  old team's `game_id` in earlier weeks. `PlayerProjection.bye_weeks` does this.
 - There is **no ownership endpoint on GraphQL** and no league-scored projection endpoint
   anywhere. Both were checked exhaustively; do not re-litigate.
 
@@ -108,10 +114,8 @@ Known open threads:
 - The first full Gemini run had 17 of 18 teams bid nothing. Unclear whether that is the
   hoarding-heavy prompt overcorrecting, the small model, or a correct read of a week where
   nobody has been chopped yet. Compare against a larger model before tuning the prompt.
-- Rival context carries budgets and spending but not roster weaknesses, so the model
-  cannot see *who else needs this position*.
-- No bye-week data. A rostered player on bye scores zero, which matters a lot for "don't
-  finish last this week". The projections payload has `opponent` per week and we discard
-  it.
+- Rival context carries budgets, spending and bye pressure, but no other roster
+  weaknesses, so the model still cannot see *who else needs this position* outside a
+  bye week.
 - Jobs run on the async adapter and are lost on restart; `WaiverPredictionRun::STALE_AFTER`
   exists to recover from that. Solid Queue if this ever needs to be reliable.

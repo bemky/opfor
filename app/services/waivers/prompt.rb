@@ -73,6 +73,10 @@ module Waivers
         - Points above the floor are nearly worthless; points that lift a team
           off it are worth almost anything. Bids should scale with how much
           danger a team is in, not with a player's raw projection.
+        - A bye is a zero in a slot that cannot be left empty, and a zero in
+          the wrong week is elimination. A team with starters off in a coming
+          week has to buy cover before the week arrives, and knows the price
+          only goes up as the bye gets closer.
         - A manager's willingness to pay tracks how many weeks they expect to
           survive. A team near the bottom is discounting the future steeply. A
           team near the top is bidding for the endgame and can wait.
@@ -132,6 +136,21 @@ module Waivers
           is optimal. Sizing should be legible as a human decision -- round
           numbers, a premium for a recognisable name, reluctance to drop a
           player they drafted.
+
+        Byes are one of the few things that reliably push a bid above the
+        going rate, so read them before pricing:
+
+        - team.upcoming_byes lists the weeks ahead where this roster loses
+          players, which of them are current starters, and how many points go
+          with them. weeks_away of 0 or 1 is urgent; a bye five weeks out is
+          a reason to prefer a player, not to overpay for one.
+        - Every waiver candidate carries its own bye_week. A candidate who is
+          off in the very week he would be needed does not solve the problem,
+          and a manager who notices that pays less. One who covers the hole
+          is worth more than his projection alone says.
+        - rivals[].starters_on_bye is the same pressure on everyone else. A
+          player several teams need to cover the same week goes for more than
+          one nobody else is short of.
 
         Anchor the amounts on what this league has really paid.
         league.recent_bids lists claims already processed, winning and losing;

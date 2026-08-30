@@ -47,6 +47,18 @@ module SleeperSync
       assert_not_nil row.source_updated_at
     end
 
+    test "keeps the game id, so a bye can be told from a missing projection" do
+      @client.weekly_payloads[2] = [
+        StubProjectionsClient.row("4034", { "adp_dd_ppr" => 1000.0 }, game_id: nil)
+      ]
+      ProjectionSync.new(client: @client).call(season: "2026", from_week: 1)
+
+      assert_equal "202610425", PlayerProjection.for_week("2026", 1)
+                                                .find_by(player: players(:rostered_rb)).game_id
+      assert_nil PlayerProjection.for_week("2026", 2)
+                                 .find_by(player: players(:rostered_rb)).game_id
+    end
+
     test "skips rows with an empty stat line" do
       ProjectionSync.new(client: @client).call(season: "2026", from_week: 1)
 

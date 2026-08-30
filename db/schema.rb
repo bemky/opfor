@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_200000) do
   create_table "actual_waiver_claims", force: :cascade do |t|
     t.integer "add_player_id", null: false
     t.integer "amount", default: 0, null: false
@@ -126,6 +126,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_190000) do
 
   create_table "player_projections", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.string "game_id"
     t.decimal "games", precision: 5, scale: 2
     t.integer "player_id", null: false
     t.decimal "pts_half_ppr", precision: 8, scale: 2

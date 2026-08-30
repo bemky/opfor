@@ -69,6 +69,10 @@ module SleeperSync
         pts_half_ppr: stats["pts_half_ppr"],
         pts_std: stats["pts_std"],
         games: stats["gp"],
+        # Kept for the bye schedule: set on every row for a team that plays,
+        # null on all of them when it is off. `opponent` cannot stand in --
+        # Sleeper fills that one in only for players it actually projects.
+        game_id: entry["game_id"].presence,
         source_updated_at: epoch_ms(entry["last_modified"])
       }
     end

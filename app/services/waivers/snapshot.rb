@@ -124,7 +124,47 @@ module Waivers
         points_above_lowest: (team.points - lowest_points).round(2),
         starters: team.lineup.starters.map { |slot| slot_context(slot) },
         bench: team.lineup.bench.map { |player| player_context(player) },
+        upcoming_byes: upcoming_byes(team),
         bidding_history: bidding_history(team.roster)
+      }
+    end
+
+    # The weeks ahead where the NFL schedule takes players off this roster.
+    #
+    # A player on bye scores nothing, and there is no free replacement for
+    # him: the slot has to be filled from waivers, and everyone else short at
+    # that position is bidding for the same body. A manager who can see three
+    # starters going dark in two weeks pays up now, while the player is still
+    # in the pool. Without this the model sees one week's projection and
+    # cannot tell a starter who will be there from one who will not.
+    def upcoming_byes(team)
+      starter_ids = team.lineup.starter_ids
+      by_week = (roster_players[team.roster.id] || []).group_by { |player| bye_week_for(player) }
+      by_week.delete(nil)
+
+      by_week.keys.select { |bye| bye >= week }.sort.map do |bye|
+        out = by_week[bye]
+        starters = out.select { |player| starter_ids.include?(player.id) }
+
+        {
+          week: bye,
+          weeks_away: bye - week,
+          starters_out: starters.size,
+          # What those starters are worth in a week they actually play, which
+          # is the size of the hole the bye opens.
+          starter_points_out: starters.sum { |player| points_for(player) }.round(2),
+          players: out.map { |player| bye_player_context(player, starter: starter_ids.include?(player.id)) }
+        }
+      end
+    end
+
+    def bye_player_context(player, starter:)
+      {
+        name: player.name,
+        position: player.position,
+        nfl_team: player.nfl_team,
+        starter: starter,
+        projected_when_playing: points_for(player)
       }
     end
 
@@ -177,8 +217,22 @@ module Waivers
         projected_points: team.points,
         rank_by_projected_points: team.rank,
         claims_made: (past_actual_claims_by_roster[team.roster.id] || []).size,
-        largest_bid_so_far: (past_actual_claims_by_roster[team.roster.id] || []).map(&:amount).max
+        largest_bid_so_far: (past_actual_claims_by_roster[team.roster.id] || []).map(&:amount).max,
+        # Who else is about to be short a starter, and therefore bidding for
+        # the same cover. Counts only, week => starters off.
+        starters_on_bye: starters_on_bye(team)
       }
+    end
+
+    def starters_on_bye(team)
+      starter_ids = team.lineup.starter_ids
+
+      (roster_players[team.roster.id] || []).each_with_object(Hash.new(0)) do |player, counts|
+        bye = bye_week_for(player)
+        next if bye.nil? || bye < week || starter_ids.exclude?(player.id)
+
+        counts[bye] += 1
+      end.sort.to_h.transform_keys(&:to_s)
     end
 
     def candidate_context
@@ -194,6 +248,7 @@ module Waivers
             rostered_pct: player.owned_pct,
             started_pct: player.started_pct,
             injury_status: player.injury_status,
+            bye_week: bye_week_for(player),
             waiver_clears_at: player.waiver_clears_at&.iso8601
           }
         end
@@ -211,8 +266,19 @@ module Waivers
         position: player.position,
         nfl_team: player.nfl_team,
         projected_next_week: points_for(player),
-        injury_status: player.injury_status
+        injury_status: player.injury_status,
+        bye_week: bye_week_for(player)
       }
+    end
+
+    # nfl_team => the week that team is off. One query for the whole league,
+    # shared by every team's context.
+    def bye_weeks
+      @bye_weeks ||= PlayerProjection.bye_weeks(season: league.season)
+    end
+
+    def bye_week_for(player)
+      bye_weeks[player.nfl_team]
     end
 
     # Claims from weeks already processed, newest and dearest first. Strictly
