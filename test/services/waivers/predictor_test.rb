@@ -19,7 +19,7 @@ module Waivers
     end
 
     def predict(json, roster: @roster)
-      client = StubClaudeClient.new(json)
+      client = StubLlmClient.new(json)
       [ Predictor.new(@snapshot, run: @run, client: client).call(roster), client ]
     end
 
@@ -60,7 +60,13 @@ module Waivers
     end
 
     test "raises when the answer is not JSON at all" do
-      assert_raises(Claude::Error) { predict("I cannot help with that.") }
+      assert_raises(PredictionError) { predict("I cannot help with that.") }
+    end
+
+    test "the model is constrained by the response schema" do
+      _, client = predict("[]")
+
+      assert_equal Prompt::RESPONSE_SCHEMA, client.last_schema
     end
 
     test "drops a claim for a player who is not on waivers" do
@@ -101,7 +107,7 @@ module Waivers
         { "add_player_id" => "9001", "amount" => 5, "priority" => 3 }
       ])
 
-      claims = Predictor.new(Snapshot.new(@league, week: 1), run: @run, client: StubClaudeClient.new(json)).call(@roster)
+      claims = Predictor.new(Snapshot.new(@league, week: 1), run: @run, client: StubLlmClient.new(json)).call(@roster)
 
       assert_equal %w[5849 9001], claims.map { |c| c.add_player.sleeper_player_id }
     end
@@ -131,7 +137,7 @@ module Waivers
         { "add_player_id" => "9002", "amount" => 5, "priority" => 1 }
       ])
 
-      claims = Predictor.new(Snapshot.new(@league, week: 1), run: @run, client: StubClaudeClient.new(json)).call(@roster)
+      claims = Predictor.new(Snapshot.new(@league, week: 1), run: @run, client: StubLlmClient.new(json)).call(@roster)
 
       assert_equal [ 1, 2 ], claims.map(&:priority).sort
     end

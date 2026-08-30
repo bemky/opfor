@@ -12,7 +12,7 @@ module Waivers
     # to sit the week out -- its call cost the same as anyone else's.
     attr_reader :snapshot, :client, :run, :last_response
 
-    def initialize(snapshot, run:, client: Claude::Cli.new)
+    def initialize(snapshot, run:, client: Waivers.client)
       @snapshot = snapshot
       @run = run
       @client = client
@@ -22,7 +22,8 @@ module Waivers
     def call(roster)
       context = snapshot.context_for(roster)
       prompt = Prompt.new(context: context, league: snapshot.league)
-      @last_response = client.complete(prompt: prompt.user, system: prompt.system)
+      @last_response = client.complete(prompt: prompt.user, system: prompt.system,
+                                       schema: Prompt::RESPONSE_SCHEMA)
 
       claims = parse(last_response.text)
       persist(roster, claims, last_response)
@@ -44,7 +45,7 @@ module Waivers
       parsed = JSON.parse(body)
       parsed.is_a?(Array) ? parsed : []
     rescue JSON::ParserError, TypeError
-      raise Claude::Error, "Claude did not return a JSON array: #{text.to_s.first(300)}"
+      raise PredictionError, "the model did not return a JSON array: #{text.to_s.first(300)}"
     end
 
     def persist(roster, claims, response)

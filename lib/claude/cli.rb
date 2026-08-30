@@ -26,7 +26,10 @@ module Claude
       @timeout = timeout
     end
 
-    def complete(prompt:, system: nil)
+    # +schema+ is accepted for interface parity with Gemini::Client and
+    # ignored: the CLI has no structured-output mode, which is why the JSON
+    # parsing downstream still tolerates fences and stray prose.
+    def complete(prompt:, system: nil, schema: nil)
       stdout, stderr, status = run(prompt, system)
 
       unless status.success?

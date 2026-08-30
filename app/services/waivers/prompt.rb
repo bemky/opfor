@@ -2,6 +2,26 @@ module Waivers
   # Builds the system and user messages asking Claude to predict one team's
   # waiver claims.
   class Prompt
+    # Gemini's structured-output schema, so the model is constrained to emit
+    # this shape rather than merely asked to. Types are the OpenAPI subset
+    # Gemini accepts, in upper case.
+    RESPONSE_SCHEMA = {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          add_player_id: { type: "STRING" },
+          drop_player_id: { type: "STRING", nullable: true },
+          amount: { type: "INTEGER" },
+          priority: { type: "INTEGER" },
+          set_on: { type: "STRING", nullable: true },
+          rationale: { type: "STRING" }
+        },
+        required: %w[add_player_id amount priority rationale],
+        propertyOrdering: %w[add_player_id drop_player_id amount priority set_on rationale]
+      }
+    }.freeze
+
     SCHEMA = <<~JSON.freeze
       [
         {

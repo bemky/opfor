@@ -18,7 +18,7 @@ class PredictWaiverClaimsJobTest < ActiveJob::TestCase
   end
 
   def claiming_client(amount: 5)
-    StubClaudeClient.new(JSON.generate([
+    StubLlmClient.new(JSON.generate([
       { "add_player_id" => "5849", "amount" => amount, "priority" => 1 }
     ]))
   end
@@ -42,14 +42,14 @@ class PredictWaiverClaimsJobTest < ActiveJob::TestCase
     put_on_waivers(players(:free_wr))
     run = new_run
 
-    PredictWaiverClaimsJob.new.perform(run, client: StubClaudeClient.new("[]"))
+    PredictWaiverClaimsJob.new.perform(run, client: StubLlmClient.new("[]"))
 
     assert_equal 0, run.reload.claims_count
     assert_in_delta 0.02, run.cost_usd.to_f, 0.0001
   end
 
   test "completes without calling the model when nobody is on waivers" do
-    client = StubClaudeClient.new("[]")
+    client = StubLlmClient.new("[]")
     run = new_run
 
     PredictWaiverClaimsJob.new.perform(run, client: client)
@@ -61,7 +61,7 @@ class PredictWaiverClaimsJobTest < ActiveJob::TestCase
   test "one failed team does not lose the others and is counted" do
     put_on_waivers(players(:free_wr))
     calls = 0
-    client = StubClaudeClient.new(lambda { |_prompt|
+    client = StubLlmClient.new(lambda { |_prompt|
       calls += 1
       raise Claude::InvocationError, "boom" if calls == 1
 
@@ -79,7 +79,7 @@ class PredictWaiverClaimsJobTest < ActiveJob::TestCase
 
   test "an unexpected failure marks the run failed and re-raises" do
     put_on_waivers(players(:free_wr))
-    client = StubClaudeClient.new(->(_) { raise ArgumentError, "kaboom" })
+    client = StubLlmClient.new(->(_) { raise ArgumentError, "kaboom" })
     run = new_run
 
     assert_raises(ArgumentError) { PredictWaiverClaimsJob.new.perform(run, client: client) }

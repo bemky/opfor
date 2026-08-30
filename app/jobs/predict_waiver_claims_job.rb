@@ -47,7 +47,7 @@ class PredictWaiverClaimsJob < ApplicationJob
       cost += predictor.last_response.cost_usd.to_f
       model ||= predictor.last_response.model
       Rails.logger.info("[waivers] #{roster.name}: #{rows.size} claims")
-    rescue Claude::Error => e
+    rescue *Waivers.recoverable_errors => e
       # One manager's prediction failing should not lose the other seventeen.
       failed += 1
       Rails.logger.error("[waivers] #{roster.name}: #{e.message}")
