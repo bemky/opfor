@@ -35,7 +35,7 @@ class PredictWaiverClaimsJob < ApplicationJob
 
     predictor = Waivers::Predictor.new(snapshot, run: run, **(client ? { client: client } : {}))
     predicted = failed = claims = 0
-    cost = 0.0
+    cost = nil
     model = nil
     # Kept so the run can say *why* it went nowhere. Counting failures
     # without recording one leaves the page reporting an empty result with no
@@ -47,8 +47,12 @@ class PredictWaiverClaimsJob < ApplicationJob
       predicted += 1
       claims += rows.size
       # Billed per call, not per claim: a team predicted to sit the week out
-      # cost exactly as much to ask as one that bid five times.
-      cost += predictor.last_response.cost_usd.to_f
+      # cost exactly as much to ask as one that bid five times. An adapter
+      # that cannot price the model leaves this nil, which must stay nil
+      # rather than summing to $0.00 -- unknown is not free.
+      if (spent = predictor.last_response.cost_usd)
+        cost = cost.to_f + spent
+      end
       model ||= predictor.last_response.model
       Rails.logger.info("[waivers] #{roster.name}: #{rows.size} claims")
     rescue *Waivers.recoverable_errors => e
@@ -60,7 +64,7 @@ class PredictWaiverClaimsJob < ApplicationJob
 
     run.finish!({ teams_total: league.rosters.count, teams_predicted: predicted,
                   teams_failed: failed, claims_count: claims,
-                  cost_usd: cost.round(4), model: model },
+                  cost_usd: cost&.round(4), model: model },
                 error: reasons.tally.max_by(&:last)&.first)
     run
   rescue StandardError => e

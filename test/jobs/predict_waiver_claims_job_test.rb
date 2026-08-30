@@ -48,6 +48,20 @@ class PredictWaiverClaimsJobTest < ActiveJob::TestCase
     assert_in_delta 0.02, run.cost_usd.to_f, 0.0001
   end
 
+  test "an unpriced model leaves cost unknown rather than reporting zero" do
+    put_on_waivers(players(:free_wr))
+    client = StubLlmClient.new("[]")
+    client.define_singleton_method(:complete) do |prompt:, system: nil, schema: nil|
+      Gemini::Response.new(text: "[]", model: "gemini-3.5-flash-lite", cost_usd: nil)
+    end
+    run = new_run
+
+    PredictWaiverClaimsJob.new.perform(run, client: client)
+
+    assert run.reload.completed?
+    assert_nil run.cost_usd, "unknown cost must not be recorded as free"
+  end
+
   test "completes without calling the model when nobody is on waivers" do
     client = StubLlmClient.new("[]")
     run = new_run

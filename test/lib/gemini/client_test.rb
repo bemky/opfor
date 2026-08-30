@@ -51,7 +51,7 @@ module Gemini
       client(transport).complete(prompt: "the situation", system: "be terse")
 
       assert_equal "test-key", transport.requests.last[:api_key]
-      assert_includes transport.requests.last[:uri], "gemini-2.5-flash:generateContent"
+      assert_includes transport.requests.last[:uri], "#{Client::DEFAULT_MODEL}:generateContent"
       assert_equal "the situation", transport.last_body.dig("contents", 0, "parts", 0, "text")
       assert_equal "be terse", transport.last_body.dig("systemInstruction", "parts", 0, "text")
     end
@@ -86,7 +86,7 @@ module Gemini
     test "estimates cost from token usage" do
       transport = FakeTransport.new(body: ok_response(prompt_tokens: 1_000_000, output_tokens: 1_000_000))
 
-      response = client(transport).complete(prompt: "hello")
+      response = client(transport, model: "gemini-2.5-flash").complete(prompt: "hello")
 
       # 0.30 in + 2.50 out per million.
       assert_in_delta 2.80, response.cost_usd, 0.0001
@@ -95,7 +95,9 @@ module Gemini
     test "thinking tokens are billed as output" do
       transport = FakeTransport.new(body: ok_response(prompt_tokens: 0, output_tokens: 0, thoughts: 1_000_000))
 
-      assert_in_delta 2.50, client(transport).complete(prompt: "hello").cost_usd, 0.0001
+      response = client(transport, model: "gemini-2.5-flash").complete(prompt: "hello")
+
+      assert_in_delta 2.50, response.cost_usd, 0.0001
     end
 
     test "an unpriced model reports no cost rather than a wrong one" do
@@ -104,6 +106,13 @@ module Gemini
       response = client(transport, model: "gemini-9-experimental").complete(prompt: "hello")
 
       assert_nil response.cost_usd
+    end
+
+    test "the current default is unpriced, so runs report no cost until a price is added" do
+      transport = FakeTransport.new(body: ok_response)
+
+      assert_nil client(transport).complete(prompt: "hello").cost_usd
+      assert_not Client::ESTIMATED_PRICES_USD_PER_MILLION.key?(Client::DEFAULT_MODEL)
     end
 
     test "a disabled API raises a distinct error" do

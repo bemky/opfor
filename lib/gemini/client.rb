@@ -13,11 +13,13 @@ module Gemini
   # than the first line of defence.
   class Client
     BASE_URL = "https://generativelanguage.googleapis.com/v1beta".freeze
-    DEFAULT_MODEL = "gemini-2.5-flash".freeze
+    DEFAULT_MODEL = "gemini-3.5-flash-lite".freeze
 
     # List prices in USD per million tokens, used only to estimate what a run
     # cost for display. Not a billed figure -- update when pricing moves, and
-    # expect nil for a model that is not listed.
+    # expect nil for a model that is not listed, which is deliberately the
+    # case for the current default: guessing at a price would be worse than
+    # reporting none. Add an entry once its real pricing is known.
     ESTIMATED_PRICES_USD_PER_MILLION = {
       "gemini-2.5-flash" => { input: 0.30, output: 2.50 },
       "gemini-2.5-flash-lite" => { input: 0.10, output: 0.40 },

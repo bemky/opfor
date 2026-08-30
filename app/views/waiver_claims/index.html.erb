@@ -22,7 +22,9 @@
         <% if @run.teams_predicted.positive? %>
           &middot; <%= pluralize(@run.teams_predicted, "team") %>
           &middot; <%= @run.model %>
-          &middot; $<%= number_with_precision(@run.cost_usd, precision: 2) %>
+          <% if @run.cost_usd %>
+            &middot; $<%= number_with_precision(@run.cost_usd, precision: 2) %>
+          <% end %>
         <% end %>
         <% if @run.teams_failed.positive? %>
           &middot; <span class="tag injury"><%= @run.teams_failed %> of
