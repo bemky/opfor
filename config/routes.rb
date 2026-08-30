@@ -10,6 +10,7 @@ Rails.application.routes.draw do
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
 
   resources :managers, only: [ :new, :create, :show ], param: :sleeper_user_id
+  delete "logout", to: "sessions#destroy", as: :logout
 
   resources :leagues, only: [ :show ], param: :sleeper_league_id do
     member do

@@ -30,6 +30,18 @@ header.site {
 header.site .inner { max-width: 1000px; margin: 0 auto; display: flex; align-items: baseline; gap: 1rem; }
 header.site h1 { font-size: 1.1rem; margin: 0; letter-spacing: .04em; text-transform: uppercase; }
 header.site .tagline { color: var(--muted); font-size: .85rem; }
+header.site .session { margin-left: auto; display: flex; align-items: baseline; gap: .6rem; font-size: .85rem; }
+
+/* A button that has to be a form (DELETE), but should read as a link. */
+button.linkish {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+}
+button.linkish:hover { color: var(--text); }
 
 h2 { font-size: 1.25rem; margin: 2rem 0 .75rem; }
 h2:first-child { margin-top: 0; }

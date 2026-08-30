@@ -1,6 +1,8 @@
 class ManagersController < ApplicationController
-  # The landing page: ask for a Sleeper username.
+  # The landing page: ask for a Sleeper username, unless we already know one.
   def new
+    return redirect_to manager_path(current_manager) if signed_in?
+
     @manager = Manager.new
   end
 
@@ -25,6 +27,7 @@ class ManagersController < ApplicationController
       flash.now[:alert] = "Sleeper has no user named #{username}."
       render :new, status: :unprocessable_entity
     else
+      remember_manager(manager)
       redirect_to manager_path(manager)
     end
   rescue Sleeper::Error => e

@@ -28,6 +28,13 @@
       <div class="inner">
         <h1><%= link_to "Opfor", root_path %></h1>
         <span class="tagline">FAAB bid predictions for your Sleeper league</span>
+
+        <% if signed_in? %>
+          <div class="session">
+            <%= link_to current_manager.name, manager_path(current_manager) %>
+            <%= button_to "Log out", logout_path, method: :delete, class: "linkish" %>
+          </div>
+        <% end %>
       </div>
     </header>
 

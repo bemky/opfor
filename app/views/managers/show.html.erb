@@ -6,7 +6,7 @@
   <div class="panel">
     <p class="muted">
       No leagues found for this season.
-      <%= link_to "Try another username", root_path %>.
+      <%= button_to "Try another username", logout_path, method: :delete, class: "linkish" %>
     </p>
   </div>
 <% else %>
