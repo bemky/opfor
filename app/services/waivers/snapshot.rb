@@ -7,6 +7,10 @@ module Waivers
   # that decision has been made before waivers run.
   class Snapshot
     CANDIDATES_PER_POSITION = 10
+    # How much history to hand the model. Enough to anchor a price, not so
+    # much that the situation drowns in it.
+    LEAGUE_BID_HISTORY = 25
+    TEAM_BID_HISTORY = 10
 
     Team = Struct.new(:roster, :lineup, :points, :rank, :faab_remaining, keyword_init: true)
 
@@ -92,8 +96,20 @@ module Waivers
           released_when_a_team_is_chopped: Array(league.roster_positions).size,
           chops_remaining: [ teams.size - 1, 0 ].max
         },
-        scoring_note: "Projected points below are already scored with this league's own settings."
+        scoring_note: "Projected points below are already scored with this league's own settings.",
+        recent_bids: league_bid_history
       }
+    end
+
+    # What claims have actually cost in this league, winning and losing.
+    # Without it the model has no anchor and invents a price scale; with it
+    # the scale is this league's own.
+    def league_bid_history
+      past_actual_claims.first(LEAGUE_BID_HISTORY).map do |claim|
+        { week: claim.week, team: claim.roster.name, player: claim.add_player.name,
+          position: claim.add_player.position, amount: claim.amount,
+          result: claim.won? ? "won" : "lost" }
+      end
     end
 
     def team_context(team)
@@ -107,8 +123,51 @@ module Waivers
         rank_by_projected_points: team.rank,
         points_above_lowest: (team.points - lowest_points).round(2),
         starters: team.lineup.starters.map { |slot| slot_context(slot) },
-        bench: team.lineup.bench.map { |player| player_context(player) }
+        bench: team.lineup.bench.map { |player| player_context(player) },
+        bidding_history: bidding_history(team.roster)
       }
+    end
+
+    # This manager's own record: what they have bid, whether it landed, and
+    # where our prediction sat. The deviations are the useful part -- a team
+    # we have consistently under-read is one to bid up.
+    def bidding_history(roster)
+      claims = (past_actual_claims_by_roster[roster.id] || []).first(TEAM_BID_HISTORY)
+      return { claims_made: 0, note: "No waiver claims from this team yet." } if claims.empty?
+
+      won = claims.select(&:won?)
+      deviations = claims.filter_map { |claim| claim.outcome_ratio&.to_f }
+
+      {
+        claims_made: claims.size,
+        claims_won: won.size,
+        total_spent: won.sum(&:amount),
+        largest_bid: claims.map(&:amount).max,
+        median_bid: median(claims.map(&:amount)),
+        median_prediction_deviation: (median(deviations).round(3) if deviations.any?),
+        claims: claims.map { |claim| past_claim_context(claim) }
+      }
+    end
+
+    def past_claim_context(claim)
+      {
+        week: claim.week,
+        player: claim.add_player.name,
+        position: claim.add_player.position,
+        actual_bid: claim.amount,
+        result: claim.won? ? "won" : "lost",
+        we_predicted: claim.predicted_amount,
+        our_error: claim.outcome_ratio&.to_f,
+        match: claim.outcome
+      }.compact
+    end
+
+    def median(values)
+      return nil if values.empty?
+
+      sorted = values.sort
+      middle = sorted.size / 2
+      sorted.size.odd? ? sorted[middle] : ((sorted[middle - 1] + sorted[middle]) / 2.0)
     end
 
     def rival_context(team)
@@ -116,7 +175,9 @@ module Waivers
         name: team.roster.name,
         faab_remaining: team.faab_remaining,
         projected_points: team.points,
-        rank_by_projected_points: team.rank
+        rank_by_projected_points: team.rank,
+        claims_made: (past_actual_claims_by_roster[team.roster.id] || []).size,
+        largest_bid_so_far: (past_actual_claims_by_roster[team.roster.id] || []).map(&:amount).max
       }
     end
 
@@ -152,6 +213,21 @@ module Waivers
         projected_next_week: points_for(player),
         injury_status: player.injury_status
       }
+    end
+
+    # Claims from weeks already processed, newest and dearest first. Strictly
+    # earlier than the week being predicted: this week's claims have not been
+    # submitted yet, and feeding them back would be handing over the answer.
+    def past_actual_claims
+      @past_actual_claims ||= league.actual_waiver_claims
+                                    .where(week: ...week)
+                                    .includes(:add_player, :roster, :waiver_claim)
+                                    .order(week: :desc, amount: :desc)
+                                    .to_a
+    end
+
+    def past_actual_claims_by_roster
+      @past_actual_claims_by_roster ||= past_actual_claims.group_by(&:roster_id)
     end
 
     # Rostered players, keyed by roster, each carrying this league's scoring.

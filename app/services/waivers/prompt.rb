@@ -132,6 +132,23 @@ module Waivers
           is optimal. Sizing should be legible as a human decision -- round
           numbers, a premium for a recognisable name, reluctance to drop a
           player they drafted.
+
+        Anchor the amounts on what this league has really paid.
+        league.recent_bids lists claims already processed, winning and losing;
+        team.bidding_history is this manager's own record. Read them before
+        picking a number:
+
+        - The winning bids set the going rate. The losing ones set the floor a
+          bid has to clear, which is the more useful half.
+        - Managers are consistent. A team whose history is $2 nibbles does not
+          suddenly bid $200, and one who has twice paid over the odds will
+          again.
+        - `we_predicted`, `our_error` and `median_prediction_deviation` are how
+          our previous guesses for this manager scored. A positive error means
+          we bid too low for them last time. Correct for it.
+        - With no history at all, say so to yourself and fall back on the
+          budget: early-season bids in a fresh league cluster low because
+          nobody has calibrated yet either.
         - priority is unique per claim, starting at 1.
 
         Return an array of waiver wire claims with exactly this shape:
