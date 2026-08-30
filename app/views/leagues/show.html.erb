@@ -1,152 +1,63 @@
 <% content_for :title, "#{@league.display_name} — Opfor" %>
 
-<h2><%= @league.display_name %></h2>
+<%= render "leagues/header", league: @league, section: :overview %>
 
-<p class="muted">
-  <%= @league.season %> &middot; <%= @league.status&.humanize %>
-  &middot;
-  <% if @league.faab? %>
-    <span class="faab">$<%= @league.waiver_budget %> FAAB budget</span>
-  <% else %>
-    <span class="tag">waiver type <%= @league.waiver_type %> &mdash; not FAAB</span>
-  <% end %>
-  <% if @league.rosters_synced_at %>
-    &middot; synced <%= time_ago_in_words(@league.rosters_synced_at) %> ago
-  <% end %>
-</p>
+<div class="cards">
+  <div class="card">
+    <h3><%= @rosters.size %></h3>
+    <p class="muted">Rosters synced</p>
+  </div>
 
-<%= button_to "Refresh from Sleeper", refresh_league_path(@league), class: "secondary" %>
+  <div class="card">
+    <h3><%= number_with_delimiter(@free_agent_count) %></h3>
+    <p class="muted">Free agents at <%= @league.eligible_positions.join(", ") %></p>
+  </div>
 
-<h2>Teams</h2>
+  <div class="card">
+    <h3><%= number_with_delimiter(@projected_count) %></h3>
+    <p class="muted">Players projected in this league's scoring</p>
+  </div>
+
+  <div class="card">
+    <h3>
+      <% if @ownership_week %>
+        Week <%= @ownership_week %>
+      <% else %>
+        &mdash;
+      <% end %>
+    </h3>
+    <p class="muted">Latest ownership snapshot (league type <%= @league.sleeper_league_type %>)</p>
+  </div>
+</div>
+
+<h2>Waiver settings</h2>
 
 <div class="panel">
   <table>
-    <thead>
-      <tr>
-        <th>Team</th>
-        <th>Manager</th>
-        <th class="num">Record</th>
-        <th class="num">PF</th>
-        <th class="num">FAAB left</th>
-        <th class="num">Spent</th>
-      </tr>
-    </thead>
     <tbody>
-      <% @rosters.each do |roster| %>
-        <tr>
-          <td><%= roster.name %></td>
-          <td class="muted"><%= roster.team&.manager&.name %></td>
-          <td class="num"><%= roster.record %></td>
-          <td class="num"><%= number_with_precision(roster.points_for, precision: 2) %></td>
-          <td class="num">
-            <% if roster.faab_remaining %>
-              <span class="faab <%= "low" if roster.faab_remaining < (@league.waiver_budget.to_i * 0.25) %>">
-                $<%= roster.faab_remaining %>
-              </span>
-            <% else %>
-              &mdash;
-            <% end %>
-          </td>
-          <td class="num muted">$<%= roster.waiver_budget_used %></td>
-        </tr>
-      <% end %>
+      <tr>
+        <th>Waiver type</th>
+        <td><%= @league.faab? ? "FAAB bidding" : "Type #{@league.waiver_type}" %></td>
+      </tr>
+      <tr>
+        <th>Season budget</th>
+        <td><%= @league.waiver_budget ? "$#{@league.waiver_budget}" : "—" %></td>
+      </tr>
+      <tr>
+        <th>Process day</th>
+        <td><%= @league.waiver_day_of_week || "—" %></td>
+      </tr>
+      <tr>
+        <th>Clear days</th>
+        <td><%= @league.waiver_clear_days || "—" %></td>
+      </tr>
+      <tr>
+        <th>Starting lineup</th>
+        <td><%= Array(@league.roster_positions).join(", ") %></td>
+      </tr>
     </tbody>
   </table>
 </div>
-
-<h2>Free agents</h2>
-
-<div class="filters">
-  <%= link_to "All", league_path(@league, sort: @sort), class: ("on" if @position.nil?) %>
-  <% @positions.each do |position| %>
-    <%= link_to position, league_path(@league, position: position, sort: @sort),
-                class: ("on" if @position == position) %>
-  <% end %>
-</div>
-
-<div class="filters">
-  <span class="muted">Rank by</span>
-  <% @sorts.each do |key, label| %>
-    <%= link_to label, league_path(@league, position: @position, sort: key),
-                class: ("on" if @sort == key) %>
-  <% end %>
-</div>
-
-<div class="panel">
-  <% if @free_agents.empty? %>
-    <p class="muted">
-      No free agents yet &mdash; hit Refresh to pull the player pool from Sleeper.
-    </p>
-  <% else %>
-    <% if @free_agents.none?(&:next_week_points) %>
-      <p class="muted">
-        No projections stored yet &mdash; run <code>bin/rails sleeper:projections</code>,
-        then refresh this league.
-      </p>
-    <% end %>
-
-    <table>
-      <thead>
-        <tr>
-          <th>Player</th>
-          <th>Pos</th>
-          <th>Team</th>
-          <th>Status</th>
-          <th class="num">Next wk</th>
-          <th class="num">ROS</th>
-          <th class="num">Rost %</th>
-          <th class="num">Start %</th>
-          <th class="num">Adds (24h)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% @free_agents.each do |player| %>
-          <tr>
-            <td><%= player.name %></td>
-            <td><%= player.position %></td>
-            <td class="muted"><%= player.nfl_team || "FA" %></td>
-            <td>
-              <% if player.injured? %>
-                <span class="tag injury"><%= player.injury_status %></span>
-              <% end %>
-            </td>
-            <td class="num <%= "muted" unless @sort == "next_week" %>">
-              <%= player.next_week_points ? number_with_precision(player.next_week_points, precision: 1) : "—" %>
-            </td>
-            <td class="num <%= "muted" unless @sort == "ros" %>">
-              <% if player.rest_of_season_points %>
-                <%= number_with_precision(player.rest_of_season_points, precision: 1) %><%= "*" if player.rest_of_season_estimated? %>
-              <% else %>
-                &mdash;
-              <% end %>
-            </td>
-            <td class="num <%= "muted" unless @sort == "owned" %>">
-              <%= player.owned_pct ? "#{number_with_precision(player.owned_pct, precision: 1)}%" : "—" %>
-            </td>
-            <td class="num <%= "muted" unless @sort == "started" %>">
-              <%= player.started_pct ? "#{number_with_precision(player.started_pct, precision: 1)}%" : "—" %>
-            </td>
-            <td class="num <%= "muted" unless @sort == "trending" %>">
-              <%= number_with_delimiter(player.trend_count.to_i) %>
-            </td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
-  <% end %>
-</div>
-
-<p class="muted">
-  Points are scored with this league's own settings, not a generic PPR total.
-  An asterisk marks a rest-of-season figure prorated from the full-season
-  projection, because Sleeper has not published weekly numbers that far out
-  for that player.
-  <% if @ownership_week %>
-    Rostered and started percentages are Sleeper-wide for week
-    <%= @ownership_week %>, among leagues of type
-    <%= @league.sleeper_league_type %>.
-  <% end %>
-</p>
 
 <p class="muted">
   Bid predictions land here next: each team's remaining FAAB and roster needs,

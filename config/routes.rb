@@ -15,6 +15,9 @@ Rails.application.routes.draw do
     member do
       post :refresh
     end
+
+    resources :teams, only: [ :index ]
+    resources :free_agents, only: [ :index ]
   end
 
   root "managers#new"

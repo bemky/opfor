@@ -1,0 +1,46 @@
+<% content_for :title, "Teams — #{@league.display_name}" %>
+
+<%= render "leagues/header", league: @league, section: :teams %>
+
+<div class="panel">
+  <table>
+    <thead>
+      <tr>
+        <th>Team</th>
+        <th>Manager</th>
+        <th class="num">Record</th>
+        <th class="num">PF</th>
+        <th class="num">PA</th>
+        <th class="num">FAAB left</th>
+        <th class="num">Spent</th>
+        <th class="num">Moves</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @rosters.each do |roster| %>
+        <tr>
+          <td><%= roster.name %></td>
+          <td class="muted"><%= roster.team&.manager&.name %></td>
+          <td class="num"><%= roster.record %></td>
+          <td class="num"><%= number_with_precision(roster.points_for, precision: 2) %></td>
+          <td class="num muted"><%= number_with_precision(roster.points_against, precision: 2) %></td>
+          <td class="num">
+            <% if roster.faab_remaining %>
+              <span class="faab <%= "low" if roster.faab_remaining < (@league.waiver_budget.to_i * 0.25) %>">
+                $<%= roster.faab_remaining %>
+              </span>
+            <% else %>
+              &mdash;
+            <% end %>
+          </td>
+          <td class="num muted">$<%= roster.waiver_budget_used %></td>
+          <td class="num muted"><%= roster.total_moves %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>
+
+<% if @rosters.empty? %>
+  <p class="muted">No rosters synced yet &mdash; hit Refresh.</p>
+<% end %>

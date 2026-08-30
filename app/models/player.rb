@@ -12,7 +12,6 @@ class Player < ApplicationRecord
   validates :sleeper_player_id, presence: true, uniqueness: true
 
   scope :active, -> { where(active: true) }
-  scope :fantasy_relevant, -> { where(position: FANTASY_POSITIONS) }
   scope :at_position, ->(position) { where(position: position) if position.present? }
   # search_rank is Sleeper's own popularity ordering; nils sort last.
   scope :by_search_rank, -> { order(Arel.sql("COALESCE(search_rank, 9999999)")) }
