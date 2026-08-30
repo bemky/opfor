@@ -20,7 +20,10 @@ Rails.application.routes.draw do
     resources :teams, only: [ :index ]
     resources :free_agents, only: [ :index ]
     resources :waiver_claims, only: [ :index ] do
-      collection { post :predict }
+      collection do
+        post :predict
+        get "context/:roster_id", action: :context, as: :context
+      end
     end
   end
 

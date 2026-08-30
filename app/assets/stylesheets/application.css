@@ -190,4 +190,20 @@ nav.tabs a.on { color: var(--accent); border-bottom-color: var(--accent); }
 
 .cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
-.card h3 { margin: 0 0 .25rem; font-size: 1rem; }
+.card h3 { margin: 0 0 .25rem; font-size: 1rem; display: flex; align-items: center; gap: .45rem; }
+.card h3 .context-link { color: var(--muted); display: inline-flex; margin-left: auto; }
+.card h3 .context-link:hover { color: var(--accent); }
+
+pre.prompt {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .78rem;
+  line-height: 1.5;
+  color: var(--text);
+  max-height: 32rem;
+  overflow-y: auto;
+}
+details.panel summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+details.panel[open] summary { margin-bottom: .75rem; }

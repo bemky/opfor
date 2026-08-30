@@ -63,6 +63,35 @@ module Waivers
       assert_raises(PredictionError) { predict("I cannot help with that.") }
     end
 
+    test "the prompt is kept verbatim so it can be inspected later" do
+      _, client = predict("[]")
+
+      stored = @run.waiver_prediction_contexts.sole
+      assert_equal @roster, stored.roster
+      assert_equal client.last_prompt, stored.user_prompt
+      assert_equal client.prompts.last[:system], stored.system_prompt
+      assert_equal "Free Receiver", stored.situation.dig("waiver_candidates", "WR", 0, "name")
+    end
+
+    test "a team whose prediction fails still leaves behind what it was asked" do
+      client = StubLlmClient.new("[]")
+      client.error = Gemini::ConfigurationError.new("no key")
+
+      assert_raises(Gemini::ConfigurationError) do
+        Predictor.new(@snapshot, run: @run, client: client).call(@roster)
+      end
+
+      assert_equal 1, @run.waiver_prediction_contexts.count
+    end
+
+    test "re-predicting a team overwrites its stored prompt" do
+      predict("[]")
+
+      assert_no_difference -> { @run.waiver_prediction_contexts.count } do
+        predict(claim_json)
+      end
+    end
+
     test "the model is constrained by the response schema" do
       _, client = predict("[]")
 

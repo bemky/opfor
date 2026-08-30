@@ -47,6 +47,15 @@ module ApplicationHelper
     safe_join(parts, " ")
   end
 
+  # Speech bubble: "what was said to the model".
+  def prompt_icon
+    tag.svg(viewBox: "0 0 16 16", width: 15, height: 15, fill: "none",
+            stroke: "currentColor", "stroke-width": 1.4, "aria-hidden": true) do
+      tag.path(d: "M2 4.2A1.7 1.7 0 0 1 3.7 2.5h8.6A1.7 1.7 0 0 1 14 4.2v5.1a1.7 1.7 0 0 1-1.7 1.7H6.4L3.2 13.5v-2.5h-.5A1.7 1.7 0 0 1 2 9.3z",
+               "stroke-linejoin": "round")
+    end
+  end
+
   def position_badge(position)
     label = position.to_s.upcase
     return tag.span("—", class: "muted") if label.blank?

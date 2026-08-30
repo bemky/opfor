@@ -32,6 +32,21 @@ class WaiverClaimsController < ApplicationController
     redirect_to league_waiver_claims_path(@league, week: run.week), notice: notice
   end
 
+  # Exactly what one team's prediction was built from, for the run being
+  # shown.
+  def context
+    @week = params[:week].presence&.to_i || latest_week
+    run = displayed_run
+    @roster = @league.rosters.find(params[:roster_id])
+    @context = run&.waiver_prediction_contexts&.find_by(roster: @roster)
+
+    return redirect_to league_waiver_claims_path(@league, week: @week),
+                       alert: "No stored context for #{@roster.name} in that run." if @context.nil?
+
+    @claims = run.waiver_claims.where(roster: @roster).in_priority_order
+                 .includes(:add_player, :drop_player)
+  end
+
   private
 
   def latest_week

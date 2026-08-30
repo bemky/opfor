@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_180000) do
   create_table "actual_waiver_claims", force: :cascade do |t|
     t.integer "add_player_id", null: false
     t.integer "amount", default: 0, null: false
@@ -254,6 +254,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_170000) do
     t.index ["waiver_prediction_run_id"], name: "index_waiver_claims_on_waiver_prediction_run_id"
   end
 
+  create_table "waiver_prediction_contexts", force: :cascade do |t|
+    t.json "context", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.integer "roster_id", null: false
+    t.text "system_prompt"
+    t.datetime "updated_at", null: false
+    t.text "user_prompt", null: false
+    t.integer "waiver_prediction_run_id", null: false
+    t.index ["roster_id"], name: "index_waiver_prediction_contexts_on_roster_id"
+    t.index ["waiver_prediction_run_id", "roster_id"], name: "index_prediction_contexts_on_run_and_roster", unique: true
+    t.index ["waiver_prediction_run_id"], name: "index_waiver_prediction_contexts_on_waiver_prediction_run_id"
+  end
+
   create_table "waiver_prediction_runs", force: :cascade do |t|
     t.integer "claims_count", default: 0, null: false
     t.decimal "cost_usd", precision: 8, scale: 4, default: "0.0"
@@ -298,5 +311,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_170000) do
   add_foreign_key "waiver_claims", "players", column: "drop_player_id"
   add_foreign_key "waiver_claims", "rosters"
   add_foreign_key "waiver_claims", "waiver_prediction_runs"
+  add_foreign_key "waiver_prediction_contexts", "rosters"
+  add_foreign_key "waiver_prediction_contexts", "waiver_prediction_runs"
   add_foreign_key "waiver_prediction_runs", "leagues"
 end

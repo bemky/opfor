@@ -22,6 +22,10 @@ module Waivers
     def call(roster)
       context = snapshot.context_for(roster)
       prompt = Prompt.new(context: context, league: snapshot.league)
+      # Recorded before the call, so a team whose prediction blows up still
+      # leaves behind what it was asked.
+      record_prompt(roster, prompt, context)
+
       @last_response = client.complete(prompt: prompt.user, system: prompt.system,
                                        schema: Prompt::RESPONSE_SCHEMA)
 
@@ -30,6 +34,13 @@ module Waivers
     end
 
     private
+
+    def record_prompt(roster, prompt, context)
+      record = WaiverPredictionContext.find_or_initialize_by(
+        waiver_prediction_run: run, roster: roster
+      )
+      record.update!(system_prompt: prompt.system, user_prompt: prompt.user, context: context)
+    end
 
     # The model is told not to fence its JSON, but a stray ```json wrapper is
     # the single most common way that instruction is missed.

@@ -169,6 +169,79 @@ class WaiverClaimsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "$90" ], css_select("tbody tr td.faab").map { |c| c.text.strip }
   end
 
+  def stored_context(run, roster: rosters(:ben), user: nil)
+    WaiverPredictionContext.create!(
+      waiver_prediction_run: run, roster: roster,
+      system_prompt: "Answer with JSON only.",
+      user_prompt: user || "Predict the claims.",
+      context: (user ? {} : { "team" => { "name" => "Opfor" } })
+    )
+  end
+
+  test "each team card links to the context it was given" do
+    run = run_for(teams_predicted: 2)
+    claim(run)
+    stored_context(run)
+
+    get league_waiver_claims_path(@league)
+
+    assert_select "a.context-link[href=?]",
+                  context_league_waiver_claims_path(@league, roster_id: rosters(:ben).id, week: 1)
+  end
+
+  test "the context page shows the situation and the verbatim prompt" do
+    run = run_for(teams_predicted: 2)
+    claim(run)
+    stored_context(run)
+
+    get context_league_waiver_claims_path(@league, roster_id: rosters(:ben).id)
+
+    assert_response :success
+    assert_select "pre.prompt", /"name": "Opfor"/
+    assert_select "pre.prompt", /Answer with JSON only/
+    assert_select "pre.prompt", /Predict the claims/
+  end
+
+  test "the context page shows what the model answered" do
+    run = run_for(teams_predicted: 2)
+    claim(run, amount: 42)
+    stored_context(run)
+
+    get context_league_waiver_claims_path(@league, roster_id: rosters(:ben).id)
+
+    assert_select "li", /\$42/
+    assert_select "li", /Needs a receiver/
+  end
+
+  test "a team predicted to sit the week out still shows its context" do
+    run = run_for(teams_predicted: 2)
+    stored_context(run)
+
+    get context_league_waiver_claims_path(@league, roster_id: rosters(:ben).id)
+
+    assert_response :success
+    assert_select "p", /predicted no claims/
+  end
+
+  test "a run with no stored context says so rather than erroring" do
+    run_for(teams_predicted: 2)
+
+    get context_league_waiver_claims_path(@league, roster_id: rosters(:ben).id)
+
+    assert_redirected_to league_waiver_claims_path(@league, week: 1)
+    assert_match "No stored context", flash[:alert]
+  end
+
+  test "an unparseable situation block does not break the page" do
+    run = run_for(teams_predicted: 2)
+    stored_context(run, user: "no json here at all")
+
+    get context_league_waiver_claims_path(@league, roster_id: rosters(:ben).id)
+
+    assert_response :success
+    assert_select "p", /no parseable situation/
+  end
+
   test "marks the predicted bids tab as current" do
     get league_waiver_claims_path(@league)
 

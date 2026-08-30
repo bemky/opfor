@@ -13,6 +13,7 @@ class WaiverPredictionRun < ApplicationRecord
 
   belongs_to :league
   has_many :waiver_claims, dependent: :delete_all
+  has_many :waiver_prediction_contexts, dependent: :delete_all
 
   validates :week, presence: true
   validates :status, inclusion: { in: STATUSES }

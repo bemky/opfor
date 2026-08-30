@@ -152,7 +152,14 @@
   <div class="cards">
     <% @by_roster.each do |roster, claims| %>
       <div class="card">
-        <h3><%= roster.name %></h3>
+        <h3>
+          <%= roster.name %>
+          <%= link_to context_league_waiver_claims_path(@league, roster_id: roster.id, week: @week),
+                      class: "context-link",
+                      title: "See what the model was given for #{roster.name}" do %>
+            <%= prompt_icon %>
+          <% end %>
+        </h3>
         <p class="muted">
           $<%= claims.sum(&:amount) %> of $<%= roster.faab_remaining %> committed
         </p>

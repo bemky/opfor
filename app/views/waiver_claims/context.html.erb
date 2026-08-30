@@ -1,0 +1,60 @@
+<% content_for :title, "#{@roster.name} context — #{@league.display_name}" %>
+
+<%= render "leagues/header", league: @league, section: :waiver_claims %>
+
+<div class="run-bar">
+  <div>
+    <h2><%= @roster.name %></h2>
+    <p class="muted">
+      What the model was given for week <%= @context.week %> &middot;
+      <%= number_to_human_size(@context.size_in_bytes) %> &middot;
+      sent <%= time_ago_in_words(@context.created_at) %> ago
+    </p>
+  </div>
+
+  <%= link_to "← Back to bids", league_waiver_claims_path(@league, week: @context.week),
+              class: "button secondary" %>
+</div>
+
+<% if @claims.any? %>
+  <div class="panel">
+    <p class="muted">It answered with:</p>
+    <ol>
+      <% @claims.each do |claim| %>
+        <li>
+          $<%= claim.amount %> &mdash; <%= claim.add_player.name %>
+          <% if claim.drop_player %>
+            <span class="muted">(drop <%= claim.drop_player.name %>)</span>
+          <% end %>
+          <div class="muted"><%= claim.rationale %></div>
+        </li>
+      <% end %>
+    </ol>
+  </div>
+<% else %>
+  <div class="panel">
+    <p class="muted">It predicted no claims for this team.</p>
+  </div>
+<% end %>
+
+<h2>Situation</h2>
+
+<div class="panel">
+  <% if @context.situation %>
+    <pre class="prompt"><%= JSON.pretty_generate(@context.situation) %></pre>
+  <% else %>
+    <p class="muted">The prompt carried no parseable situation block.</p>
+  <% end %>
+</div>
+
+<h2>Full prompt</h2>
+
+<details class="panel">
+  <summary>System instruction</summary>
+  <pre class="prompt"><%= @context.system_prompt %></pre>
+</details>
+
+<details class="panel">
+  <summary>User message, verbatim</summary>
+  <pre class="prompt"><%= @context.user_prompt %></pre>
+</details>
