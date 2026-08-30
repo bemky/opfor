@@ -12,6 +12,11 @@ class Player < ApplicationRecord
   validates :sleeper_player_id, presence: true, uniqueness: true
 
   scope :active, -> { where(active: true) }
+  # Only players still clearing waivers in this league. A subquery rather
+  # than a join, so it composes with .with_league_availability.
+  scope :on_waivers_in, ->(league) {
+    where(id: LeaguePlayer.where(league: league).clearing_waivers.select(:player_id))
+  }
   scope :at_position, ->(position) { where(position: position) if position.present? }
   # search_rank is Sleeper's own popularity ordering; nils sort last.
   scope :by_search_rank, -> { order(Arel.sql("COALESCE(search_rank, 9999999)")) }

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_140000) do
   create_table "league_players", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "last_added_at"
@@ -202,6 +202,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_130000) do
     t.index ["manager_id"], name: "index_teams_on_manager_id"
   end
 
+  create_table "waiver_claims", force: :cascade do |t|
+    t.integer "add_player_id", null: false
+    t.integer "amount", null: false
+    t.decimal "cost_usd", precision: 8, scale: 4
+    t.datetime "created_at", null: false
+    t.integer "drop_player_id"
+    t.datetime "generated_at", null: false
+    t.integer "league_id", null: false
+    t.string "model"
+    t.integer "priority", null: false
+    t.text "rationale"
+    t.integer "roster_id", null: false
+    t.date "set_on"
+    t.datetime "updated_at", null: false
+    t.integer "week", null: false
+    t.index ["add_player_id"], name: "index_waiver_claims_on_add_player_id"
+    t.index ["drop_player_id"], name: "index_waiver_claims_on_drop_player_id"
+    t.index ["league_id", "week"], name: "index_waiver_claims_on_league_id_and_week"
+    t.index ["league_id"], name: "index_waiver_claims_on_league_id"
+    t.index ["roster_id", "week", "priority"], name: "index_waiver_claims_on_roster_id_and_week_and_priority", unique: true
+    t.index ["roster_id"], name: "index_waiver_claims_on_roster_id"
+  end
+
   add_foreign_key "league_players", "leagues"
   add_foreign_key "league_players", "players"
   add_foreign_key "league_projections", "leagues"
@@ -215,4 +238,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_130000) do
   add_foreign_key "rosters", "teams"
   add_foreign_key "teams", "leagues"
   add_foreign_key "teams", "managers"
+  add_foreign_key "waiver_claims", "leagues"
+  add_foreign_key "waiver_claims", "players", column: "add_player_id"
+  add_foreign_key "waiver_claims", "players", column: "drop_player_id"
+  add_foreign_key "waiver_claims", "rosters"
 end

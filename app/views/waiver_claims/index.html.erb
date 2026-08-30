@@ -1,0 +1,91 @@
+<% content_for :title, "Predicted bids — #{@league.display_name}" %>
+
+<%= render "leagues/header", league: @league, section: :waiver_claims %>
+
+<% if @weeks.many? %>
+  <div class="filters">
+    <span class="muted">Week</span>
+    <% @weeks.each do |week| %>
+      <%= link_to week, league_waiver_claims_path(@league, week: week),
+                  class: ("on" if week == @week) %>
+    <% end %>
+  </div>
+<% end %>
+
+<% if @claims.empty? %>
+  <div class="panel">
+    <p class="muted">
+      No predictions for week <%= @week %> yet.
+      <% if @on_waivers.zero? %>
+        Nobody is on waivers in this league right now &mdash; there is nothing to bid on
+        until a player is dropped or a team is chopped.
+      <% else %>
+        <%= pluralize(@on_waivers, "player") %> on waivers.
+        Run <code>bin/rails "waivers:predict[<%= @league.sleeper_league_id %>]"</code>
+        to generate them.
+      <% end %>
+    </p>
+  </div>
+<% else %>
+  <div class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th>Team</th>
+          <th class="num">Bid</th>
+          <th>Adds</th>
+          <th>Drops</th>
+          <th class="num">Pri</th>
+          <th class="num">FAAB left</th>
+          <th>Reasoning</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @claims.each do |claim| %>
+          <tr>
+            <td><%= claim.roster.name %></td>
+            <td class="num faab">$<%= claim.amount %></td>
+            <td>
+              <%= claim.add_player.name %>
+              <%= position_badge(claim.add_player.position) %>
+            </td>
+            <td class="muted"><%= claim.drop_player&.name || "—" %></td>
+            <td class="num"><%= claim.priority %></td>
+            <td class="num muted">$<%= claim.roster.faab_remaining %></td>
+            <td class="muted"><%= claim.rationale %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>By team</h2>
+
+  <div class="cards">
+    <% @by_roster.each do |roster, claims| %>
+      <div class="card">
+        <h3><%= roster.name %></h3>
+        <p class="muted">
+          $<%= claims.sum(&:amount) %> of $<%= roster.faab_remaining %> committed
+        </p>
+        <ol>
+          <% claims.sort_by(&:priority).each do |claim| %>
+            <li>
+              $<%= claim.amount %> &mdash; <%= claim.add_player.name %>
+              <% if claim.drop_player %>
+                <span class="muted">(drop <%= claim.drop_player.name %>)</span>
+              <% end %>
+            </li>
+          <% end %>
+        </ol>
+      </div>
+    <% end %>
+  </div>
+
+  <p class="muted">
+    Predicted by <%= @claims.first.model %> on
+    <%= l(@claims.first.generated_at, format: :short) %>.
+    These are forecasts of what other managers will do, not claims submitted
+    anywhere.
+  </p>
+<% end %>

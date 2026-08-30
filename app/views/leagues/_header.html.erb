@@ -23,4 +23,5 @@
   <%= link_to "Overview", league_path(league), class: ("on" if section == :overview) %>
   <%= link_to "Teams", league_teams_path(league), class: ("on" if section == :teams) %>
   <%= link_to "Free agents", league_free_agents_path(league), class: ("on" if section == :free_agents) %>
+  <%= link_to "Predicted bids", league_waiver_claims_path(league), class: ("on" if section == :waiver_claims) %>
 </nav>

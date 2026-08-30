@@ -9,9 +9,28 @@ authentication is required; everything is keyed off a Sleeper username.
 
 ## Status
 
-Syncing leagues, teams, rosters, players, projections and Sleeper-wide ownership, and
+Syncing leagues, teams, rosters, players, projections and Sleeper-wide ownership;
 ranking the free-agent pool by projected points (next week or rest of season), roster %,
-started % or trending adds. The bid predictions themselves are not built yet.
+started % or trending adds; and predicting each team's waiver claims with an LLM.
+
+### Predicting bids
+
+`rake 'waivers:predict[league_id]'` builds a per-team situation — lineup, projected
+points, league rank, FAAB remaining, every rival's budget, and the waiver-eligible
+candidates at each position — and asks Claude what that manager will claim. Answers are
+validated against the situation before being stored: unknown players, bids past the
+budget, duplicate priorities and drops the team does not own are discarded rather than
+persisted. `rake 'waivers:context[league_id,roster_id]'` prints what a team would be
+given without spending a call.
+
+Free agents are excluded on purpose. A manager who wanted one could already have taken
+him for nothing, so only players still clearing waivers are biddable.
+
+The model is reached through `Claude::Cli`, which shells out to the Claude Code binary
+and needs no API key. Every invocation re-sends Claude Code's own system prompt and
+tools — roughly 28k tokens of overhead on a trivial call — so an HTTP adapter against
+the Anthropic API is the right move if this runs at volume. Callers only depend on
+`#complete(prompt:, system:)`, so that swap is one line.
 
 ### A note on projections
 

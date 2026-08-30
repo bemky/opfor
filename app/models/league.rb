@@ -21,6 +21,7 @@ class League < ApplicationRecord
   has_many :rostered_players, through: :roster_players, source: :player
   has_many :league_projections, dependent: :delete_all
   has_many :league_players, dependent: :delete_all
+  has_many :waiver_claims, dependent: :delete_all
 
   validates :sleeper_league_id, presence: true, uniqueness: true
 
@@ -64,5 +65,15 @@ class League < ApplicationRecord
   # which selects the ownership cohort. Named to stay clear of Rails' `type`.
   def sleeper_league_type
     settings["type"].to_i
+  end
+
+  # Inferred, not confirmed: Sleeper documents types 0 redraft, 1 keeper and
+  # 2 dynasty, and the guillotine league we build against reports 3. Drives
+  # the objective the bid model is asked to optimise, so it is worth
+  # re-checking against another type 3 league before trusting it widely.
+  GUILLOTINE_TYPE = 3
+
+  def guillotine?
+    sleeper_league_type == GUILLOTINE_TYPE
   end
 end
