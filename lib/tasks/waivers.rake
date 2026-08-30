@@ -10,10 +10,19 @@ namespace :waivers do
       abort("A run for week #{week} started #{existing.started_at} is still going.")
     end
 
-    run = WaiverPredictionRun.create!(league: league, week: week, started_at: Time.current)
-    PredictWaiverClaimsJob.new.perform(run)
+    run = WaiverPredictionRun.open_for(league, week: week)
+    # Inline rather than queued: a rake task that returns before the work is
+    # done cannot print the results.
+    run.waiver_prediction_teams.includes(:roster).each do |team|
+      print "  #{team.roster.name}... "
+      PredictTeamWaiverClaimsJob.predict(team)
+      puts team.reload.failed? ? "failed" : "#{team.claims_count} claims"
+    end
+    run.reload
+
     puts "Predicted #{run.claims_count} claims for #{league.display_name} " \
-         "(#{run.teams_predicted} teams, #{run.teams_failed} failed, $#{run.cost_usd})"
+         "(#{run.teams_predicted} teams, #{run.teams_failed} failed, " \
+         "#{run.total_tokens} tokens)"
 
     run.waiver_claims.includes(:roster, :add_player, :drop_player)
        .costliest_first.each do |claim|

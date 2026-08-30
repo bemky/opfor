@@ -10,11 +10,12 @@ module Waivers
 
     # The last model response, so a caller can bill a team that was predicted
     # to sit the week out -- its call cost the same as anyone else's.
-    attr_reader :snapshot, :client, :run, :last_response
+    attr_reader :snapshot, :client, :run, :team, :last_response
 
-    def initialize(snapshot, run:, client: Waivers.client)
+    def initialize(snapshot, run:, team: nil, client: Waivers.client)
       @snapshot = snapshot
       @run = run
+      @team = team
       @client = client
     end
 
@@ -36,7 +37,7 @@ module Waivers
     private
 
     def record_prompt(roster, prompt, context)
-      record = WaiverPredictionContext.find_or_initialize_by(
+      record = team || WaiverPredictionTeam.find_or_initialize_by(
         waiver_prediction_run: run, roster: roster
       )
       record.update!(system_prompt: prompt.system, user_prompt: prompt.user, context: context)

@@ -47,6 +47,18 @@ module ApplicationHelper
     safe_join(parts, " ")
   end
 
+  # Where one team stands in a prediction run. "No bid" is a real answer, not
+  # a missing one, so it reads differently from a team still queued.
+  def prediction_status(team)
+    case team.status
+    when "pending" then tag.span("queued", class: "tag")
+    when "running" then tag.span("predicting…", class: "tag waivers")
+    when "failed"  then tag.span("failed", class: "tag injury")
+    else
+      team.claims_count.positive? ? tag.span("bid", class: "tag") : tag.span("no bid", class: "tag")
+    end
+  end
+
   # Speech bubble: "what was said to the model".
   def prompt_icon
     tag.svg(viewBox: "0 0 16 16", width: 15, height: 15, fill: "none",

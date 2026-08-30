@@ -66,7 +66,7 @@ module Waivers
     test "the prompt is kept verbatim so it can be inspected later" do
       _, client = predict("[]")
 
-      stored = @run.waiver_prediction_contexts.sole
+      stored = @run.waiver_prediction_teams.sole
       assert_equal @roster, stored.roster
       assert_equal client.last_prompt, stored.user_prompt
       assert_equal client.prompts.last[:system], stored.system_prompt
@@ -81,13 +81,13 @@ module Waivers
         Predictor.new(@snapshot, run: @run, client: client).call(@roster)
       end
 
-      assert_equal 1, @run.waiver_prediction_contexts.count
+      assert_equal 1, @run.waiver_prediction_teams.count
     end
 
     test "re-predicting a team overwrites its stored prompt" do
       predict("[]")
 
-      assert_no_difference -> { @run.waiver_prediction_contexts.count } do
+      assert_no_difference -> { @run.waiver_prediction_teams.count } do
         predict(claim_json)
       end
     end

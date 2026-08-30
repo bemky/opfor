@@ -1,7 +1,7 @@
 <% content_for :title, "Predicted bids — #{@league.display_name}" %>
 <% if @in_progress %>
   <%# Cheapest possible progress: the async adapter has nothing to poll. %>
-  <% content_for :head do %><meta http-equiv="refresh" content="15"><% end %>
+  <% content_for :head do %><meta http-equiv="refresh" content="10"><% end %>
 <% end %>
 
 <%= render "leagues/header", league: @league, section: :waiver_claims %>
@@ -9,36 +9,38 @@
 <div class="run-bar">
   <div>
     <% if @in_progress %>
+      <% done, total = @in_progress.progress %>
       <span class="tag waivers">Running</span>
       <span class="muted">
-        Started <%= time_ago_in_words(@in_progress.started_at) %> ago &middot;
+        <%= done %> of <%= total %> teams done &middot;
+        started <%= time_ago_in_words(@in_progress.started_at) %> ago &middot;
         this page refreshes itself.
       </span>
-    <% elsif @run %>
+    <% elsif @finished_run %>
       <span class="muted">
-        Week <%= @run.week %> &middot;
-        <%= @run.completed? ? "predicted" : "failed" %>
-        <%= time_ago_in_words(@run.finished_at || @run.started_at) %> ago
-        <% if @run.teams_predicted.positive? %>
-          &middot; <%= pluralize(@run.teams_predicted, "team") %>
-          &middot; <%= @run.model %>
-          <% if @run.cost_usd %>
-            &middot; <span class="faab">$<%= number_with_precision(@run.cost_usd, precision: 2) %></span>
-          <% elsif @run.cost_unknown? %>
-            &middot; <span title="No price is configured for <%= @run.model %>, so the cost cannot be estimated.">cost unknown</span>
+        Week <%= @finished_run.week %> &middot;
+        <%= @finished_run.completed? ? "predicted" : "failed" %>
+        <%= time_ago_in_words(@finished_run.finished_at || @finished_run.started_at) %> ago
+        <% if @finished_run.teams_predicted.positive? %>
+          &middot; <%= pluralize(@finished_run.teams_predicted, "team") %>
+          &middot; <%= @finished_run.model %>
+          <% if @finished_run.cost_usd %>
+            &middot; <span class="faab">$<%= number_with_precision(@finished_run.cost_usd, precision: 2) %></span>
+          <% elsif @finished_run.cost_unknown? %>
+            &middot; <span title="No price is configured for <%= @finished_run.model %>.">cost unknown</span>
           <% end %>
-          <% if @run.total_tokens %>
-            &middot; <%= number_to_human(@run.total_tokens, units: { thousand: "k", million: "M" },
-                                        format: "%n%u") %> tokens
+          <% if @finished_run.total_tokens %>
+            &middot; <%= number_to_human(@finished_run.total_tokens,
+                                        units: { thousand: "k", million: "M" }, format: "%n%u") %> tokens
           <% end %>
         <% end %>
-        <% if @run.teams_failed.positive? %>
-          &middot; <span class="tag injury"><%= @run.teams_failed %> of
-          <%= @run.teams_total %> failed</span>
+        <% if @finished_run.teams_failed.positive? %>
+          &middot; <span class="tag injury"><%= @finished_run.teams_failed %> of
+          <%= @finished_run.teams_total %> failed</span>
         <% end %>
       </span>
-      <% if @run.error.present? %>
-        <p class="muted error-detail"><%= @run.error %></p>
+      <% if @finished_run.error.present? %>
+        <p class="muted error-detail"><%= @finished_run.error %></p>
       <% end %>
     <% else %>
       <span class="muted">No run for week <%= @week %> yet.</span>
@@ -48,8 +50,7 @@
   <%= button_to "Predict bids", predict_league_waiver_claims_path(@league, week: @week),
                 class: ("secondary" if @in_progress),
                 disabled: @in_progress.present? || @on_waivers.zero?,
-                data: { turbo_confirm: "Run the model over all #{@league.rosters.count} teams? " \
-                                       "The last run cost about $0.80." } %>
+                data: { turbo_confirm: "Queue all #{@league.rosters.count} teams for week #{@week}?" } %>
 </div>
 
 <% if @weeks.many? %>
@@ -62,26 +63,28 @@
   </div>
 <% end %>
 
-<% if @claims.empty? %>
-  <div class="panel">
+<h2>Predicted bids</h2>
+
+<div class="panel">
+  <% if @claims.empty? %>
     <p class="muted">
       <% if @on_waivers.zero? %>
         Nobody is on waivers in this league right now &mdash; there is nothing to bid on
         until a player is dropped or a team is chopped.
       <% elsif @in_progress %>
         Working through <%= pluralize(@league.rosters.count, "team") %>&hellip;
-      <% elsif @run&.failed? %>
+      <% elsif @finished_run&.failed? %>
         Every team failed on the last run, so there is nothing to show.
         The reason is above &mdash; fix that and predict again.
+      <% elsif @finished_run %>
+        No team was predicted to bid this week.
       <% else %>
         <%= pluralize(@on_waivers, "player") %> on waivers and no predictions for
         week <%= @week %> yet. Hit Predict bids, or run
         <code>bin/rails "waivers:predict[<%= @league.sleeper_league_id %>]"</code>.
       <% end %>
     </p>
-  </div>
-<% else %>
-  <div class="panel">
+  <% else %>
     <table>
       <thead>
         <tr>
@@ -111,73 +114,108 @@
         <% end %>
       </tbody>
     </table>
-  </div>
+  <% end %>
+</div>
 
-  <% if @unpredicted.any? %>
-    <h2>Claims we did not see coming</h2>
+<h2>Every team</h2>
 
-    <div class="panel">
-      <table>
-        <thead>
+<div class="panel">
+  <% if @teams.empty? %>
+    <p class="muted">No run has been started for week <%= @week %>.</p>
+  <% else %>
+    <table>
+      <thead>
+        <tr>
+          <th>Team</th>
+          <th>Prediction</th>
+          <th class="num">Claims</th>
+          <th class="num">Committed</th>
+          <th class="num">FAAB left</th>
+          <th>Ran</th>
+          <th class="num">Tokens</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @teams.each do |team| %>
+          <% claims = @claims_by_roster[team.roster_id] || [] %>
           <tr>
-            <th>Team</th>
-            <th class="num">Bid</th>
-            <th>Player</th>
-            <th>Result</th>
+            <td><%= team.roster.name %></td>
+            <td><%= prediction_status(team) %></td>
+            <td class="num<%= " muted" if claims.empty? %>">
+              <%= claims.any? ? claims.size : "—" %>
+            </td>
+            <td class="num">
+              <% if claims.any? %>
+                <span class="faab">$<%= claims.sum(&:amount) %></span>
+              <% else %>
+                <span class="muted">—</span>
+              <% end %>
+            </td>
+            <td class="num muted">$<%= team.roster.faab_remaining %></td>
+            <td class="muted nowrap">
+              <%= team.finished_at ? "#{time_ago_in_words(team.finished_at)} ago" : "—" %>
+            </td>
+            <td class="num muted">
+              <%= team.total_tokens ? number_to_human(team.total_tokens,
+                    units: { thousand: "k", million: "M" }, format: "%n%u") : "—" %>
+            </td>
+            <td>
+              <% if team.user_prompt.present? %>
+                <%= link_to context_league_waiver_claims_path(@league, roster_id: team.roster_id,
+                                                              week: @week),
+                            class: "context-link",
+                            title: "See what the model was given for #{team.roster.name}" do %>
+                  <%= prompt_icon %>
+                <% end %>
+              <% end %>
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          <% @unpredicted.each do |actual| %>
-            <tr>
-              <td><%= actual.roster.name %></td>
-              <td class="num faab">$<%= actual.amount %></td>
-              <td>
-                <%= actual.add_player.name %>
-                <%= position_badge(actual.add_player.position) %>
-              </td>
-              <td>
-                <span class="tag<%= " injury" if actual.lost? %>">
-                  <%= actual.won? ? "won" : "lost" %>
-                </span>
-              </td>
+          <% if team.failed? && team.error.present? %>
+            <tr class="detail-row">
+              <td colspan="8" class="muted error-detail"><%= team.error %></td>
             </tr>
           <% end %>
-        </tbody>
-      </table>
-    </div>
+        <% end %>
+      </tbody>
+    </table>
   <% end %>
+</div>
 
-  <h2>By team</h2>
+<% if @unpredicted.any? %>
+  <h2>Claims we did not see coming</h2>
 
-  <div class="cards">
-    <% @by_roster.each do |roster, claims| %>
-      <div class="card">
-        <h3>
-          <%= roster.name %>
-          <%= link_to context_league_waiver_claims_path(@league, roster_id: roster.id, week: @week),
-                      class: "context-link",
-                      title: "See what the model was given for #{roster.name}" do %>
-            <%= prompt_icon %>
-          <% end %>
-        </h3>
-        <p class="muted">
-          $<%= claims.sum(&:amount) %> of $<%= roster.faab_remaining %> committed
-        </p>
-        <ol>
-          <% claims.sort_by(&:priority).each do |claim| %>
-            <li>
-              $<%= claim.amount %> &mdash; <%= claim.add_player.name %>
-              <% if claim.drop_player %>
-                <span class="muted">(drop <%= claim.drop_player.name %>)</span>
-              <% end %>
-            </li>
-          <% end %>
-        </ol>
-      </div>
-    <% end %>
+  <div class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th>Team</th>
+          <th class="num">Bid</th>
+          <th>Player</th>
+          <th>Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @unpredicted.each do |actual| %>
+          <tr>
+            <td><%= actual.roster.name %></td>
+            <td class="num faab">$<%= actual.amount %></td>
+            <td>
+              <%= actual.add_player.name %>
+              <%= position_badge(actual.add_player.position) %>
+            </td>
+            <td>
+              <span class="tag<%= " injury" if actual.lost? %>">
+                <%= actual.won? ? "won" : "lost" %>
+              </span>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
   </div>
-
-  <p class="muted">
-    Forecasts of what other managers will do. Nothing here is submitted anywhere.
-  </p>
 <% end %>
+
+<p class="muted">
+  Forecasts of what other managers will do. Nothing here is submitted anywhere.
+</p>

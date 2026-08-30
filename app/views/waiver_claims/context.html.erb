@@ -6,13 +6,22 @@
   <div>
     <h2><%= @roster.name %></h2>
     <p class="muted">
-      What the model was given for week <%= @context.week %> &middot;
-      <%= number_to_human_size(@context.size_in_bytes) %> &middot;
-      sent <%= time_ago_in_words(@context.created_at) %> ago
+      What the model was given for week <%= @team.week %> &middot;
+      <%= number_to_human_size(@team.size_in_bytes) %> &middot;
+      sent <%= time_ago_in_words(@team.started_at || @team.created_at) %> ago
+      <% if @team.duration %>
+        &middot; answered in <%= number_with_precision(@team.duration, precision: 1) %>s
+      <% end %>
+      <% if @team.failed? %>
+        &middot; <span class="tag injury">failed</span>
+      <% end %>
     </p>
+    <% if @team.error.present? %>
+      <p class="muted error-detail"><%= @team.error %></p>
+    <% end %>
   </div>
 
-  <%= link_to "← Back to bids", league_waiver_claims_path(@league, week: @context.week),
+  <%= link_to "← Back to bids", league_waiver_claims_path(@league, week: @team.week),
               class: "button secondary" %>
 </div>
 
@@ -40,8 +49,8 @@
 <h2>Situation</h2>
 
 <div class="panel">
-  <% if @context.situation %>
-    <pre class="prompt"><%= JSON.pretty_generate(@context.situation) %></pre>
+  <% if @team.situation %>
+    <pre class="prompt"><%= JSON.pretty_generate(@team.situation) %></pre>
   <% else %>
     <p class="muted">The prompt carried no parseable situation block.</p>
   <% end %>
@@ -51,10 +60,10 @@
 
 <details class="panel">
   <summary>System instruction</summary>
-  <pre class="prompt"><%= @context.system_prompt %></pre>
+  <pre class="prompt"><%= @team.system_prompt %></pre>
 </details>
 
 <details class="panel">
   <summary>User message, verbatim</summary>
-  <pre class="prompt"><%= @context.user_prompt %></pre>
+  <pre class="prompt"><%= @team.user_prompt %></pre>
 </details>

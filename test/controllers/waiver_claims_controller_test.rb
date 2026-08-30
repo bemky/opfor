@@ -133,15 +133,15 @@ class WaiverClaimsControllerTest < ActionDispatch::IntegrationTest
     assert_select "tbody tr td.faab", text: "$30"
   end
 
-  test "predict starts a run and enqueues the job" do
+  test "predict starts a run and queues every team" do
     put_on_waivers
 
-    assert_enqueued_with(job: PredictWaiverClaimsJob) do
+    assert_enqueued_jobs @league.rosters.count, only: PredictTeamWaiverClaimsJob do
       post predict_league_waiver_claims_path(@league, week: 1)
     end
 
     assert_redirected_to league_waiver_claims_path(@league, week: 1)
-    assert_match "Predicting bids", flash[:notice]
+    assert_match "Queued 2 teams", flash[:notice]
     assert WaiverPredictionRun.running.exists?(league: @league, week: 1)
   end
 
@@ -170,12 +170,13 @@ class WaiverClaimsControllerTest < ActionDispatch::IntegrationTest
   end
 
   def stored_context(run, roster: rosters(:ben), user: nil)
-    WaiverPredictionContext.create!(
-      waiver_prediction_run: run, roster: roster,
+    team = run.waiver_prediction_teams.find_or_initialize_by(roster: roster)
+    team.update!(
       system_prompt: "Answer with JSON only.",
       user_prompt: user || "Predict the claims.",
       context: (user ? {} : { "team" => { "name" => "Opfor" } })
     )
+    team
   end
 
   test "each team card links to the context it was given" do
@@ -240,6 +241,71 @@ class WaiverClaimsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "p", /no parseable situation/
+  end
+
+  def team_row(run, roster:, status: "completed", **attrs)
+    team = run.waiver_prediction_teams.find_by(roster: roster) ||
+           run.waiver_prediction_teams.create!(roster: roster)
+    team.update!(status: status, **attrs)
+    team
+  end
+
+  test "every team is listed, whether it bid or not" do
+    run = run_for(teams_predicted: 2)
+    claim(run)
+    team_row(run, roster: rosters(:ben), claims_count: 1, finished_at: Time.current)
+    team_row(run, roster: rosters(:rival), claims_count: 0, finished_at: Time.current)
+
+    get league_waiver_claims_path(@league)
+
+    rows = css_select("h2:contains('Every team') + .panel tbody tr")
+    assert_equal 2, rows.size
+    assert_select ".panel", /Opfor/
+    assert_select ".tag", text: "no bid"
+    assert_select ".tag", text: "bid"
+  end
+
+  test "a queued team reads differently from one that chose not to bid" do
+    run = WaiverPredictionRun.open_for(@league, week: 1)
+    run.update!(status: "running", started_at: 1.minute.ago)
+
+    get league_waiver_claims_path(@league)
+
+    assert_select ".tag", text: "queued", count: 2
+    assert_select ".tag", text: "no bid", count: 0
+  end
+
+  test "a running run reports how many teams are done" do
+    run = WaiverPredictionRun.open_for(@league, week: 1)
+    run.update!(status: "running", started_at: 1.minute.ago)
+    team_row(run, roster: rosters(:ben), finished_at: Time.current)
+
+    get league_waiver_claims_path(@league)
+
+    assert_select ".run-bar", /1 of 2 teams done/
+  end
+
+  test "a team that failed shows its own reason" do
+    run = run_for(teams_predicted: 1, teams_failed: 1)
+    team_row(run, roster: rosters(:ben), finished_at: Time.current)
+    team_row(run, roster: rosters(:rival), status: "failed",
+                  error: "ResponseError: Quota exceeded", finished_at: Time.current)
+
+    get league_waiver_claims_path(@league)
+
+    assert_select ".tag.injury", text: "failed"
+    assert_select "td.error-detail", /Quota exceeded/
+  end
+
+  test "only teams whose prompt was stored offer a context link" do
+    run = run_for(teams_predicted: 2)
+    team_row(run, roster: rosters(:ben), finished_at: Time.current)
+    stored_context(run)
+    team_row(run, roster: rosters(:rival), status: "pending")
+
+    get league_waiver_claims_path(@league)
+
+    assert_select "a.context-link", count: 1
   end
 
   test "marks the predicted bids tab as current" do

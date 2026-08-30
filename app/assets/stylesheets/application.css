@@ -205,5 +205,9 @@ pre.prompt {
   max-height: 32rem;
   overflow-y: auto;
 }
+tr.detail-row td { border-bottom: 1px solid var(--line); padding-top: 0; font-size: .78rem; }
+td .context-link { color: var(--muted); display: inline-flex; }
+td .context-link:hover { color: var(--accent); }
+
 details.panel summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
 details.panel[open] summary { margin-bottom: .75rem; }
