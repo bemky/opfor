@@ -35,13 +35,28 @@ class WaiverClaimsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "shows what the run cost and which model produced it" do
-    run = run_for(teams_predicted: 2, claims_count: 1, cost_usd: 0.79, model: "sonnet")
+    run = run_for(teams_predicted: 2, claims_count: 1, cost_usd: 0.79,
+                  model: "gemini-2.5-flash", prompt_tokens: 240_000, output_tokens: 8_000)
     claim(run)
 
     get league_waiver_claims_path(@league)
 
     assert_select ".run-bar", /\$0\.79/
-    assert_select ".run-bar", /sonnet/
+    assert_select ".run-bar", /gemini-2\.5-flash/
+    assert_select ".run-bar", /248k tokens/
+  end
+
+  test "an unpriced model reports tokens and says the cost is unknown" do
+    run = run_for(teams_predicted: 2, claims_count: 1, cost_usd: nil,
+                  model: "gemini-3.5-flash-lite", prompt_tokens: 240_000, output_tokens: 8_000)
+    claim(run)
+
+    get league_waiver_claims_path(@league)
+
+    assert_select ".run-bar", /cost unknown/
+    assert_select ".run-bar", /248k tokens/
+    # Never a falsely precise zero.
+    assert_select ".run-bar", text: /\$0\.00/, count: 0
   end
 
   test "a half-finished run is never shown as the current picture" do

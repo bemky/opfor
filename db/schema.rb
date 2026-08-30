@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_170000) do
   create_table "actual_waiver_claims", force: :cascade do |t|
     t.integer "add_player_id", null: false
     t.integer "amount", default: 0, null: false
@@ -262,6 +262,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_160000) do
     t.datetime "finished_at"
     t.integer "league_id", null: false
     t.string "model"
+    t.integer "output_tokens"
+    t.integer "prompt_tokens"
     t.datetime "started_at", null: false
     t.string "status", default: "running", null: false
     t.integer "teams_failed", default: 0, null: false

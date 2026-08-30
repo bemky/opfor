@@ -48,6 +48,18 @@ class PredictWaiverClaimsJobTest < ActiveJob::TestCase
     assert_in_delta 0.02, run.cost_usd.to_f, 0.0001
   end
 
+  test "records what the run consumed" do
+    put_on_waivers(players(:free_wr))
+    run = new_run
+
+    PredictWaiverClaimsJob.new.perform(run, client: claiming_client)
+
+    # Two rosters, 1000 + 100 tokens each.
+    assert_equal 2_000, run.reload.prompt_tokens
+    assert_equal 200, run.output_tokens
+    assert_equal 2_200, run.total_tokens
+  end
+
   test "an unpriced model leaves cost unknown rather than reporting zero" do
     put_on_waivers(players(:free_wr))
     client = StubLlmClient.new("[]")

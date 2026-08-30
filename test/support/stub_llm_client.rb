@@ -15,7 +15,8 @@ class StubLlmClient
     raise @error if @error
 
     body = @text.is_a?(Proc) ? @text.call(prompt) : @text
-    Gemini::Response.new(text: body, model: "stub", cost_usd: 0.01, duration_ms: 1, raw: {})
+    Gemini::Response.new(text: body, model: "stub", cost_usd: 0.01, duration_ms: 1, raw: {},
+                         usage: { "promptTokenCount" => 1_000, "candidatesTokenCount" => 100 })
   end
 
   def last_prompt = prompts.last&.fetch(:prompt)

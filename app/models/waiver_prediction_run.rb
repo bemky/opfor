@@ -40,6 +40,18 @@ class WaiverPredictionRun < ApplicationRecord
     finished_at - started_at
   end
 
+  def total_tokens
+    return nil if prompt_tokens.nil? && output_tokens.nil?
+
+    prompt_tokens.to_i + output_tokens.to_i
+  end
+
+  # We know what it consumed but have no price for the model, so any dollar
+  # figure would be invented.
+  def cost_unknown?
+    cost_usd.nil? && total_tokens.present?
+  end
+
   def complete!(attributes = {})
     update!(attributes.merge(status: "completed", finished_at: Time.current))
   end

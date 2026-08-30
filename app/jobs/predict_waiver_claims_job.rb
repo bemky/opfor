@@ -37,6 +37,7 @@ class PredictWaiverClaimsJob < ApplicationJob
     predicted = failed = claims = 0
     cost = nil
     model = nil
+    prompt_tokens = output_tokens = 0
     # Kept so the run can say *why* it went nowhere. Counting failures
     # without recording one leaves the page reporting an empty result with no
     # way to tell a quiet week from a broken API key.
@@ -53,6 +54,11 @@ class PredictWaiverClaimsJob < ApplicationJob
       if (spent = predictor.last_response.cost_usd)
         cost = cost.to_f + spent
       end
+      # Not every adapter reports usage; the CLI one does not.
+      if (usage = predictor.last_response.try(:usage))
+        prompt_tokens += usage["promptTokenCount"].to_i
+        output_tokens += usage["candidatesTokenCount"].to_i + usage["thoughtsTokenCount"].to_i
+      end
       model ||= predictor.last_response.model
       Rails.logger.info("[waivers] #{roster.name}: #{rows.size} claims")
     rescue *Waivers.recoverable_errors => e
@@ -64,7 +70,9 @@ class PredictWaiverClaimsJob < ApplicationJob
 
     run.finish!({ teams_total: league.rosters.count, teams_predicted: predicted,
                   teams_failed: failed, claims_count: claims,
-                  cost_usd: cost&.round(4), model: model },
+                  cost_usd: cost&.round(4), model: model,
+                  prompt_tokens: prompt_tokens.positive? ? prompt_tokens : nil,
+                  output_tokens: output_tokens.positive? ? output_tokens : nil },
                 error: reasons.tally.max_by(&:last)&.first)
     run
   rescue StandardError => e

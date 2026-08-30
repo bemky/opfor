@@ -23,7 +23,13 @@
           &middot; <%= pluralize(@run.teams_predicted, "team") %>
           &middot; <%= @run.model %>
           <% if @run.cost_usd %>
-            &middot; $<%= number_with_precision(@run.cost_usd, precision: 2) %>
+            &middot; <span class="faab">$<%= number_with_precision(@run.cost_usd, precision: 2) %></span>
+          <% elsif @run.cost_unknown? %>
+            &middot; <span title="No price is configured for <%= @run.model %>, so the cost cannot be estimated.">cost unknown</span>
+          <% end %>
+          <% if @run.total_tokens %>
+            &middot; <%= number_to_human(@run.total_tokens, units: { thousand: "k", million: "M" },
+                                        format: "%n%u") %> tokens
           <% end %>
         <% end %>
         <% if @run.teams_failed.positive? %>
