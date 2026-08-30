@@ -10,7 +10,25 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_100600) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_110100) do
+  create_table "league_projections", force: :cascade do |t|
+    t.datetime "computed_at", null: false
+    t.datetime "created_at", null: false
+    t.integer "league_id", null: false
+    t.decimal "next_week_points", precision: 8, scale: 2
+    t.integer "player_id", null: false
+    t.boolean "rest_of_season_estimated", default: false, null: false
+    t.decimal "rest_of_season_points", precision: 8, scale: 2
+    t.string "season", null: false
+    t.datetime "updated_at", null: false
+    t.integer "week", null: false
+    t.index ["league_id", "next_week_points"], name: "index_league_projections_on_league_id_and_next_week_points"
+    t.index ["league_id", "player_id", "season"], name: "index_league_projections_on_league_player_season", unique: true
+    t.index ["league_id", "rest_of_season_points"], name: "idx_on_league_id_rest_of_season_points_c0bbbee681"
+    t.index ["league_id"], name: "index_league_projections_on_league_id"
+    t.index ["player_id"], name: "index_league_projections_on_player_id"
+  end
+
   create_table "leagues", force: :cascade do |t|
     t.string "avatar"
     t.datetime "created_at", null: false
@@ -46,6 +64,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_100600) do
     t.string "username"
     t.index ["sleeper_user_id"], name: "index_managers_on_sleeper_user_id", unique: true
     t.index ["username"], name: "index_managers_on_username"
+  end
+
+  create_table "player_projections", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.decimal "games", precision: 5, scale: 2
+    t.integer "player_id", null: false
+    t.decimal "pts_half_ppr", precision: 8, scale: 2
+    t.decimal "pts_ppr", precision: 8, scale: 2
+    t.decimal "pts_std", precision: 8, scale: 2
+    t.string "season", null: false
+    t.string "season_type", default: "regular", null: false
+    t.datetime "source_updated_at"
+    t.json "stats", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.integer "week", null: false
+    t.index ["player_id", "season", "season_type", "week"], name: "index_player_projections_on_player_and_week", unique: true
+    t.index ["player_id"], name: "index_player_projections_on_player_id"
+    t.index ["season", "season_type", "week"], name: "index_player_projections_on_season_and_season_type_and_week"
   end
 
   create_table "player_trends", force: :cascade do |t|
@@ -135,6 +171,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_100600) do
     t.index ["manager_id"], name: "index_teams_on_manager_id"
   end
 
+  add_foreign_key "league_projections", "leagues"
+  add_foreign_key "league_projections", "players"
+  add_foreign_key "player_projections", "players"
   add_foreign_key "player_trends", "players"
   add_foreign_key "roster_players", "players"
   add_foreign_key "roster_players", "rosters"

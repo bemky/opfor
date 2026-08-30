@@ -26,6 +26,22 @@ namespace :sleeper do
     puts "Upserted #{count} players"
   end
 
+  desc "Pull projections for the rest of the season: rake 'sleeper:projections[2026,1]'"
+  task :projections, [ :season, :from_week ] => :environment do |_task, args|
+    import = SleeperSync::Import.new
+    season = args[:season].presence || import.current_season
+    from_week = (args[:from_week].presence || import.current_week).to_i
+
+    puts "Pulling projections for #{season}, weeks #{from_week}-18 plus the season total..."
+    written = import.projections(season: season, from_week: from_week)
+    puts "Stored #{written} projection rows"
+
+    League.for_season(season).find_each do |league|
+      count = import.build_projections(league, week: from_week)
+      puts "  scored #{count} players for #{league.display_name}"
+    end
+  end
+
   desc "Snapshot trending adds and drops"
   task trends: :environment do
     SleeperSync::Import.new.trends

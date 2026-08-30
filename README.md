@@ -9,8 +9,20 @@ authentication is required; everything is keyed off a Sleeper username.
 
 ## Status
 
-Scaffolding: syncing leagues, teams, rosters, players and computing the free-agent pool.
-The bid predictions themselves are not built yet.
+Syncing leagues, teams, rosters, players and projections, and ranking the free-agent
+pool by projected points for next week or the rest of the season. The bid predictions
+themselves are not built yet.
+
+### A note on projections
+
+Projections come from endpoints Sleeper does not document (no `/v1` prefix, no stability
+guarantee), so they live in `Sleeper::Projections`, apart from the documented client.
+
+Sleeper has no league-scored projection endpoint — a `league_id` param is accepted and
+ignored. What it does return is the raw stat line, whose keys line up exactly with a
+league's `scoring_settings`, so a league's points are the dot product of the two.
+`LeagueScoring` does that, and `test/models/league_scoring_test.rb` pins it against a
+real custom league's numbers. If Sleeper renames a stat key, that test is what tells you.
 
 ## Getting started
 

@@ -57,10 +57,18 @@
 <h2>Free agents</h2>
 
 <div class="filters">
-  <%= link_to "All", league_path(@league), class: ("on" if @position.nil?) %>
+  <%= link_to "All", league_path(@league, sort: @sort), class: ("on" if @position.nil?) %>
   <% @positions.each do |position| %>
-    <%= link_to position, league_path(@league, position: position),
+    <%= link_to position, league_path(@league, position: position, sort: @sort),
                 class: ("on" if @position == position) %>
+  <% end %>
+</div>
+
+<div class="filters">
+  <span class="muted">Rank by</span>
+  <% @sorts.each do |key, label| %>
+    <%= link_to label, league_path(@league, position: @position, sort: key),
+                class: ("on" if @sort == key) %>
   <% end %>
 </div>
 
@@ -70,6 +78,13 @@
       No free agents yet &mdash; hit Refresh to pull the player pool from Sleeper.
     </p>
   <% else %>
+    <% if @free_agents.none?(&:next_week_points) %>
+      <p class="muted">
+        No projections stored yet &mdash; run <code>bin/rails sleeper:projections</code>,
+        then refresh this league.
+      </p>
+    <% end %>
+
     <table>
       <thead>
         <tr>
@@ -77,6 +92,8 @@
           <th>Pos</th>
           <th>Team</th>
           <th>Status</th>
+          <th class="num">Next wk</th>
+          <th class="num">ROS</th>
           <th class="num">Adds (24h)</th>
         </tr>
       </thead>
@@ -91,13 +108,32 @@
                 <span class="tag injury"><%= player.injury_status %></span>
               <% end %>
             </td>
-            <td class="num"><%= number_with_delimiter(player.trend_count.to_i) %></td>
+            <td class="num <%= "muted" unless @sort == "next_week" %>">
+              <%= player.next_week_points ? number_with_precision(player.next_week_points, precision: 1) : "—" %>
+            </td>
+            <td class="num <%= "muted" unless @sort == "ros" %>">
+              <% if player.rest_of_season_points %>
+                <%= number_with_precision(player.rest_of_season_points, precision: 1) %><%= "*" if player.rest_of_season_estimated? %>
+              <% else %>
+                &mdash;
+              <% end %>
+            </td>
+            <td class="num <%= "muted" unless @sort == "trending" %>">
+              <%= number_with_delimiter(player.trend_count.to_i) %>
+            </td>
           </tr>
         <% end %>
       </tbody>
     </table>
   <% end %>
 </div>
+
+<p class="muted">
+  Points are scored with this league's own settings, not a generic PPR total.
+  An asterisk marks a rest-of-season figure prorated from the full-season
+  projection, because Sleeper has not published weekly numbers that far out
+  for that player.
+</p>
 
 <p class="muted">
   Bid predictions land here next: each team's remaining FAAB and roster needs,

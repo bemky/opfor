@@ -2,10 +2,11 @@ module SleeperSync
   # The entry point the controllers and rake tasks use. Orders the individual
   # syncs so the player pool always exists before rosters try to reference it.
   class Import
-    attr_reader :client
+    attr_reader :client, :projections_client
 
-    def initialize(client: SleeperSync.client)
+    def initialize(client: SleeperSync.client, projections_client: SleeperSync.projections_client)
       @client = client
+      @projections_client = projections_client
     end
 
     # Looks a manager up by username and pulls their leagues, teams and
@@ -17,6 +18,7 @@ module SleeperSync
 
       players
       LeagueSync.new(client: client).sync_for_manager(manager, season: season)
+      manager.leagues.reload.each { |league| build_projections(league) }
       manager
     end
 
@@ -27,6 +29,7 @@ module SleeperSync
       LeagueSync.new(client: client).sync_by_id(league.sleeper_league_id)
       RosterSync.new(client: client).call(league.reload)
       trends
+      build_projections(league)
       league.reload
     end
 
@@ -38,6 +41,39 @@ module SleeperSync
       sync = PlayerSync.new(client: client)
       sync.sync_trends(type: "add")
       sync.sync_trends(type: "drop")
+    end
+
+    # The expensive one: a request per week at a couple of megabytes each.
+    # Belongs in a rake task or a nightly job, never in a web request.
+    def projections(season: nil, from_week: nil)
+      season ||= current_season
+      from_week ||= current_week
+
+      ProjectionSync.new(client: projections_client).call(season: season, from_week: from_week)
+    end
+
+    # Cheap: re-scores what ProjectionSync already stored using this league's
+    # own scoring_settings.
+    def build_projections(league, week: nil)
+      LeagueProjectionBuilder.new.call(league, week: week || current_week, season: league.season)
+    end
+
+    # Sleeper's own idea of the current week, which is the one waivers are
+    # being bid for.
+    def current_week
+      @current_week ||= state&.dig("week").presence || 1
+    end
+
+    def current_season
+      @current_season ||= state&.dig("season").presence || Date.current.year.to_s
+    end
+
+    private
+
+    def state
+      return @state if defined?(@state)
+
+      @state = client.state("nfl")
     end
   end
 end

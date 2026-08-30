@@ -16,4 +16,13 @@ module SleeperSync
   def self.client=(client)
     @client = client
   end
+
+  # The undocumented projections API, kept on its own client.
+  def self.projections_client
+    @projections_client ||= Sleeper::Projections.new
+  end
+
+  def self.projections_client=(client)
+    @projections_client = client
+  end
 end

@@ -5,6 +5,8 @@ class Player < ApplicationRecord
   has_many :roster_players, dependent: :destroy
   has_many :rosters, through: :roster_players
   has_many :player_trends, dependent: :destroy
+  has_many :player_projections, dependent: :destroy
+  has_many :league_projections, dependent: :destroy
 
   validates :sleeper_player_id, presence: true, uniqueness: true
 
@@ -28,6 +30,29 @@ class Player < ApplicationRecord
   # Requires .with_trend.
   scope :most_wanted_first, -> { order(Arel.sql("COALESCE(player_trends.count, 0) DESC")).by_search_rank }
 
+  # Joins one league's scored projections. Exposes #next_week_points and
+  # #rest_of_season_points on each row.
+  scope :with_league_projection, ->(league) {
+    condition = sanitize_sql_array([
+      "LEFT OUTER JOIN league_projections ON league_projections.player_id = players.id " \
+      "AND league_projections.league_id = ?", league.id
+    ])
+    joins(condition).select(
+      "league_projections.next_week_points AS next_week_points",
+      "league_projections.rest_of_season_points AS rest_of_season_points",
+      "league_projections.rest_of_season_estimated AS rest_of_season_estimated"
+    )
+  }
+
+  # Both require .with_league_projection. Unprojected players sort last
+  # rather than dropping out of the board.
+  scope :best_next_week_first, -> {
+    order(Arel.sql("COALESCE(league_projections.next_week_points, -1) DESC")).by_search_rank
+  }
+  scope :best_rest_of_season_first, -> {
+    order(Arel.sql("COALESCE(league_projections.rest_of_season_points, -1) DESC")).by_search_rank
+  }
+
   def name
     full_name.presence || [ first_name, last_name ].compact_blank.join(" ").presence || sleeper_player_id
   end
@@ -39,6 +64,19 @@ class Player < ApplicationRecord
   # Present only on rows loaded through .with_trend.
   def trend_count
     has_attribute?(:trend_count) ? self[:trend_count].to_i : nil
+  end
+
+  # Present only on rows loaded through .with_league_projection.
+  def next_week_points
+    self[:next_week_points]&.to_f if has_attribute?(:next_week_points)
+  end
+
+  def rest_of_season_points
+    self[:rest_of_season_points]&.to_f if has_attribute?(:rest_of_season_points)
+  end
+
+  def rest_of_season_estimated?
+    has_attribute?(:rest_of_season_estimated) && ActiveModel::Type::Boolean.new.cast(self[:rest_of_season_estimated])
   end
 
   def trending_adds(lookback_hours: 24)

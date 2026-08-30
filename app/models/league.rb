@@ -6,6 +6,7 @@ class League < ApplicationRecord
   has_many :managers, through: :teams
   has_many :roster_players, through: :rosters
   has_many :rostered_players, through: :roster_players, source: :player
+  has_many :league_projections, dependent: :delete_all
 
   validates :sleeper_league_id, presence: true, uniqueness: true
 
@@ -28,5 +29,10 @@ class League < ApplicationRecord
 
   def display_name
     name.presence || "League #{sleeper_league_id}"
+  end
+
+  # Applies this league's own scoring to any Sleeper stat line.
+  def scoring
+    @scoring ||= LeagueScoring.new(scoring_settings)
   end
 end
