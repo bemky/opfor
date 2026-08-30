@@ -13,27 +13,52 @@ class PredictWaiverClaimsJobTest < ActiveJob::TestCase
                          waiver_clears_at: 2.days.from_now, settings: {})
   end
 
-  test "predicts for every roster in the league" do
-    put_on_waivers(players(:free_wr))
-    client = StubClaudeClient.new(JSON.generate([
-      { "add_player_id" => "5849", "amount" => 5, "priority" => 1 }
-    ]))
-
-    count = PredictWaiverClaimsJob.new.perform(@league, week: 1, client: client)
-
-    assert_equal 2, count
-    assert_equal 2, client.prompts.size
-    assert_equal @league.rosters.count, WaiverClaim.where(league: @league).count
+  def new_run(week: 1)
+    WaiverPredictionRun.create!(league: @league, week: week, started_at: Time.current)
   end
 
-  test "does nothing when nobody is on waivers" do
-    client = StubClaudeClient.new("[]")
+  def claiming_client(amount: 5)
+    StubClaudeClient.new(JSON.generate([
+      { "add_player_id" => "5849", "amount" => amount, "priority" => 1 }
+    ]))
+  end
 
-    assert_equal 0, PredictWaiverClaimsJob.new.perform(@league, week: 1, client: client)
+  test "predicts for every roster and completes the run" do
+    put_on_waivers(players(:free_wr))
+    client = claiming_client
+    run = new_run
+
+    PredictWaiverClaimsJob.new.perform(run, client: client)
+
+    assert run.reload.completed?
+    assert_equal 2, run.teams_predicted
+    assert_equal 2, run.claims_count
+    assert_equal 0, run.teams_failed
+    assert_equal 2, client.prompts.size
+    assert_not_nil run.finished_at
+  end
+
+  test "bills every call, including teams predicted to sit the week out" do
+    put_on_waivers(players(:free_wr))
+    run = new_run
+
+    PredictWaiverClaimsJob.new.perform(run, client: StubClaudeClient.new("[]"))
+
+    assert_equal 0, run.reload.claims_count
+    assert_in_delta 0.02, run.cost_usd.to_f, 0.0001
+  end
+
+  test "completes without calling the model when nobody is on waivers" do
+    client = StubClaudeClient.new("[]")
+    run = new_run
+
+    PredictWaiverClaimsJob.new.perform(run, client: client)
+
+    assert run.reload.completed?
     assert_empty client.prompts
   end
 
-  test "one failed team does not lose the others" do
+  test "one failed team does not lose the others and is counted" do
     put_on_waivers(players(:free_wr))
     calls = 0
     client = StubClaudeClient.new(lambda { |_prompt|
@@ -42,9 +67,72 @@ class PredictWaiverClaimsJobTest < ActiveJob::TestCase
 
       JSON.generate([ { "add_player_id" => "5849", "amount" => 5, "priority" => 1 } ])
     })
+    run = new_run
 
-    count = PredictWaiverClaimsJob.new.perform(@league, week: 1, client: client)
+    PredictWaiverClaimsJob.new.perform(run, client: client)
 
-    assert_equal 1, count
+    assert run.reload.completed?
+    assert_equal 1, run.teams_predicted
+    assert_equal 1, run.teams_failed
+    assert_equal 1, run.claims_count
+  end
+
+  test "an unexpected failure marks the run failed and re-raises" do
+    put_on_waivers(players(:free_wr))
+    client = StubClaudeClient.new(->(_) { raise ArgumentError, "kaboom" })
+    run = new_run
+
+    assert_raises(ArgumentError) { PredictWaiverClaimsJob.new.perform(run, client: client) }
+
+    assert run.reload.failed?
+    assert_match "kaboom", run.error
+  end
+
+  test "start_for opens a run and enqueues it" do
+    run, started = nil
+    assert_enqueued_with(job: PredictWaiverClaimsJob) do
+      run, started = PredictWaiverClaimsJob.start_for(@league, week: 1)
+    end
+
+    assert started
+    assert run.running?
+  end
+
+  test "start_for refuses to open a second run for a week already going" do
+    first, = PredictWaiverClaimsJob.start_for(@league, week: 1)
+
+    assert_no_difference -> { WaiverPredictionRun.count } do
+      second, started = PredictWaiverClaimsJob.start_for(@league, week: 1)
+
+      assert_not started
+      assert_equal first, second
+    end
+  end
+
+  test "a finished run does not block the next one" do
+    first, = PredictWaiverClaimsJob.start_for(@league, week: 1)
+    first.complete!
+
+    _, started = PredictWaiverClaimsJob.start_for(@league, week: 1)
+
+    assert started
+  end
+
+  test "an abandoned run stops blocking once it goes stale" do
+    stuck = new_run
+    stuck.update!(started_at: (WaiverPredictionRun::STALE_AFTER + 1.minute).ago)
+
+    _, started = PredictWaiverClaimsJob.start_for(@league, week: 1)
+
+    assert started
+    assert stuck.reload.stale?
+  end
+
+  test "a different week runs alongside" do
+    PredictWaiverClaimsJob.start_for(@league, week: 1)
+
+    _, started = PredictWaiverClaimsJob.start_for(@league, week: 2)
+
+    assert started
   end
 end

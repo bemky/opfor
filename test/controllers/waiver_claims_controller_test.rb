@@ -3,57 +3,128 @@ require "test_helper"
 class WaiverClaimsControllerTest < ActionDispatch::IntegrationTest
   setup { @league = leagues(:faab) }
 
-  def claim(amount: 30, week: 1, priority: 1, roster: rosters(:ben))
-    WaiverClaim.create!(league: @league, roster: roster, add_player: players(:free_wr),
-                        drop_player: players(:rostered_rb), week: week, amount: amount,
-                        priority: priority, set_on: Date.new(2026, 9, 1),
-                        rationale: "Needs a receiver.", model: "sonnet",
-                        generated_at: Time.current)
+  def run_for(week: 1, status: "completed", started_at: Time.current, **attrs)
+    WaiverPredictionRun.create!(league: @league, week: week, status: status,
+                                started_at: started_at,
+                                finished_at: (Time.current if status != "running"),
+                                **attrs)
   end
 
-  test "lists predicted claims costliest first" do
-    claim(amount: 10)
-    claim(amount: 50, roster: rosters(:rival))
+  def claim(run, amount: 30, priority: 1, roster: rosters(:ben))
+    WaiverClaim.create!(league: @league, roster: roster, waiver_prediction_run: run,
+                        add_player: players(:free_wr), drop_player: players(:rostered_rb),
+                        week: run.week, amount: amount, priority: priority,
+                        set_on: Date.new(2026, 9, 1), rationale: "Needs a receiver.",
+                        model: "sonnet", generated_at: Time.current)
+  end
+
+  def put_on_waivers(player = players(:free_wr))
+    LeaguePlayer.create!(league: @league, player: player,
+                         waiver_clears_at: 2.days.from_now, settings: {})
+  end
+
+  test "lists the newest finished run's claims, costliest first" do
+    run = run_for(teams_predicted: 2, claims_count: 2, cost_usd: 0.8, model: "sonnet")
+    claim(run, amount: 10)
+    claim(run, amount: 50, roster: rosters(:rival))
 
     get league_waiver_claims_path(@league)
 
     assert_response :success
-    bids = css_select("tbody tr td.faab").map { |cell| cell.text.strip }
-    assert_equal [ "$50", "$10" ], bids
+    assert_equal [ "$50", "$10" ], css_select("tbody tr td.faab").map { |c| c.text.strip }
   end
 
-  test "shows the reasoning" do
-    claim
+  test "shows what the run cost and which model produced it" do
+    run = run_for(teams_predicted: 2, claims_count: 1, cost_usd: 0.79, model: "sonnet")
+    claim(run)
 
     get league_waiver_claims_path(@league)
 
-    assert_select "td", text: "Needs a receiver."
+    assert_select ".run-bar", /\$0\.79/
+    assert_select ".run-bar", /sonnet/
   end
 
-  test "explains itself when there are no predictions and nobody is on waivers" do
+  test "a half-finished run is never shown as the current picture" do
+    finished = run_for(teams_predicted: 2)
+    claim(finished, amount: 10)
+    in_flight = run_for(status: "running", started_at: 1.minute.ago)
+    claim(in_flight, amount: 999, roster: rosters(:rival))
+
     get league_waiver_claims_path(@league)
 
-    assert_response :success
+    assert_equal [ "$10" ], css_select("tbody tr td.faab").map { |c| c.text.strip }
+  end
+
+  test "a run in flight is reported and the button is disabled" do
+    put_on_waivers
+    run_for(status: "running", started_at: 1.minute.ago)
+
+    get league_waiver_claims_path(@league)
+
+    assert_select ".tag.waivers", text: "Running"
+    assert_select "button[disabled]"
+    assert_select "meta[http-equiv=?]", "refresh"
+  end
+
+  test "the button is offered once nothing is running" do
+    put_on_waivers
+
+    get league_waiver_claims_path(@league)
+
+    assert_select "button", text: "Predict bids"
+    assert_select "button[disabled]", count: 0
+    assert_select "meta[http-equiv=?]", "refresh", count: 0
+  end
+
+  test "the button is disabled when nobody is on waivers" do
+    get league_waiver_claims_path(@league)
+
+    assert_select "button[disabled]"
     assert_select "p", /Nobody is on waivers/
   end
 
-  test "points at the rake task when players are on waivers but unpredicted" do
-    LeaguePlayer.create!(league: @league, player: players(:free_wr),
-                         waiver_clears_at: 2.days.from_now, settings: {})
+  test "a failed run says so" do
+    run_for(status: "failed", error: "claude did not answer within 180s")
 
     get league_waiver_claims_path(@league)
 
-    assert_select "code", /waivers:predict/
+    assert_select ".run-bar", /did not answer/
   end
 
-  test "filters by week when more than one has been predicted" do
-    claim(week: 1, amount: 10)
-    claim(week: 2, amount: 90)
+  test "predict starts a run and enqueues the job" do
+    put_on_waivers
+
+    assert_enqueued_with(job: PredictWaiverClaimsJob) do
+      post predict_league_waiver_claims_path(@league, week: 1)
+    end
+
+    assert_redirected_to league_waiver_claims_path(@league, week: 1)
+    assert_match "Predicting bids", flash[:notice]
+    assert WaiverPredictionRun.running.exists?(league: @league, week: 1)
+  end
+
+  test "a second predict while one is running does not start another" do
+    put_on_waivers
+    post predict_league_waiver_claims_path(@league, week: 1)
+
+    assert_no_difference -> { WaiverPredictionRun.count } do
+      assert_no_enqueued_jobs(only: PredictWaiverClaimsJob) do
+        post predict_league_waiver_claims_path(@league, week: 1)
+      end
+    end
+
+    assert_match "already going", flash[:notice]
+  end
+
+  test "filters by week" do
+    week_one = run_for(week: 1)
+    claim(week_one, amount: 10)
+    week_two = run_for(week: 2)
+    claim(week_two, amount: 90)
 
     get league_waiver_claims_path(@league, week: 2)
 
-    assert_select "td", text: "$90"
-    assert_select "td", text: "$10", count: 0
+    assert_equal [ "$90" ], css_select("tbody tr td.faab").map { |c| c.text.strip }
   end
 
   test "marks the predicted bids tab as current" do

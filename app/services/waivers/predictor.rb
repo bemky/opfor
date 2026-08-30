@@ -8,10 +8,13 @@ module Waivers
   class Predictor
     MAX_CLAIMS = 5
 
-    attr_reader :snapshot, :client
+    # The last model response, so a caller can bill a team that was predicted
+    # to sit the week out -- its call cost the same as anyone else's.
+    attr_reader :snapshot, :client, :run, :last_response
 
-    def initialize(snapshot, client: Claude::Cli.new)
+    def initialize(snapshot, run:, client: Claude::Cli.new)
       @snapshot = snapshot
+      @run = run
       @client = client
     end
 
@@ -19,10 +22,10 @@ module Waivers
     def call(roster)
       context = snapshot.context_for(roster)
       prompt = Prompt.new(context: context, league: snapshot.league)
-      response = client.complete(prompt: prompt.user, system: prompt.system)
+      @last_response = client.complete(prompt: prompt.user, system: prompt.system)
 
-      claims = parse(response.text)
-      persist(roster, claims, response)
+      claims = parse(last_response.text)
+      persist(roster, claims, last_response)
     end
 
     private
@@ -48,12 +51,15 @@ module Waivers
       valid = validate(roster, claims)
 
       WaiverClaim.transaction do
-        WaiverClaim.where(roster: roster, week: snapshot.week).delete_all
+        # Scoped to this run, so re-running never mixes answers from two
+        # passes and a failed team simply contributes nothing.
+        run.waiver_claims.where(roster: roster).delete_all
 
         valid.map do |claim|
           WaiverClaim.create!(
             league: snapshot.league,
             roster: roster,
+            waiver_prediction_run: run,
             add_player: claim[:add_player],
             drop_player: claim[:drop_player],
             week: snapshot.week,

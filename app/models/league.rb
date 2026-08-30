@@ -22,6 +22,7 @@ class League < ApplicationRecord
   has_many :league_projections, dependent: :delete_all
   has_many :league_players, dependent: :delete_all
   has_many :waiver_claims, dependent: :delete_all
+  has_many :waiver_prediction_runs, dependent: :destroy
 
   validates :sleeper_league_id, presence: true, uniqueness: true
 

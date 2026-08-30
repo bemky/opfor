@@ -133,6 +133,16 @@ nav.tabs a.on { color: var(--accent); border-bottom-color: var(--accent); }
 .filters a { border: 1px solid var(--line); border-radius: 999px; padding: .15rem .7rem; font-size: .85rem; color: var(--muted); }
 .filters a.on { border-color: var(--accent); color: var(--accent); }
 
+.run-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+.run-bar button[disabled] { opacity: .45; cursor: not-allowed; }
+
 .pagination {
   display: flex;
   align-items: center;

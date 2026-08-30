@@ -15,11 +15,12 @@ module Waivers
                                computed_at: Time.current)
 
       @snapshot = Snapshot.new(@league, week: 1)
+      @run = WaiverPredictionRun.create!(league: @league, week: 1, started_at: Time.current)
     end
 
     def predict(json, roster: @roster)
       client = StubClaudeClient.new(json)
-      [ Predictor.new(@snapshot, client: client).call(roster), client ]
+      [ Predictor.new(@snapshot, run: @run, client: client).call(roster), client ]
     end
 
     def claim_json(overrides = {})
@@ -100,7 +101,7 @@ module Waivers
         { "add_player_id" => "9001", "amount" => 5, "priority" => 3 }
       ])
 
-      claims = Predictor.new(Snapshot.new(@league, week: 1), client: StubClaudeClient.new(json)).call(@roster)
+      claims = Predictor.new(Snapshot.new(@league, week: 1), run: @run, client: StubClaudeClient.new(json)).call(@roster)
 
       assert_equal %w[5849 9001], claims.map { |c| c.add_player.sleeper_player_id }
     end
@@ -130,7 +131,7 @@ module Waivers
         { "add_player_id" => "9002", "amount" => 5, "priority" => 1 }
       ])
 
-      claims = Predictor.new(Snapshot.new(@league, week: 1), client: StubClaudeClient.new(json)).call(@roster)
+      claims = Predictor.new(Snapshot.new(@league, week: 1), run: @run, client: StubClaudeClient.new(json)).call(@roster)
 
       assert_equal [ 1, 2 ], claims.map(&:priority).sort
     end
@@ -149,14 +150,25 @@ module Waivers
       assert_operator claims.size, :<=, Predictor::MAX_CLAIMS
     end
 
-    test "re-predicting replaces the previous week's answer" do
+    test "re-predicting within a run replaces that run's answer" do
       predict(claim_json)
 
-      assert_no_difference -> { WaiverClaim.where(roster: @roster, week: 1).count } do
+      assert_no_difference -> { @run.waiver_claims.where(roster: @roster).count } do
         predict(claim_json("amount" => 30))
       end
 
-      assert_equal 30, WaiverClaim.find_by(roster: @roster, week: 1).amount
+      assert_equal 30, @run.waiver_claims.find_by(roster: @roster).amount
+    end
+
+    test "a second run keeps its own claims rather than clobbering the first" do
+      predict(claim_json("amount" => 25))
+      first = @run
+
+      @run = WaiverPredictionRun.create!(league: @league, week: 1, started_at: Time.current)
+      predict(claim_json("amount" => 60, "priority" => 1))
+
+      assert_equal 25, first.waiver_claims.sole.amount
+      assert_equal 60, @run.waiver_claims.sole.amount
     end
 
     test "the prompt carries the situation and the guillotine objective" do
@@ -167,6 +179,38 @@ module Waivers
       assert_includes client.last_prompt, "faab_remaining"
       # Rostered players must not appear as things to claim.
       assert_includes client.last_prompt, "waiver_candidates"
+    end
+
+    test "the objective explains that chopped rosters refill the pool" do
+      _, client = predict("[]")
+
+      assert_includes client.last_prompt, "all 6 players"
+      assert_includes client.last_prompt, "released onto the"
+      assert_includes client.last_prompt, "removes a bidder"
+    end
+
+    test "the objective counts the chops still to come" do
+      _, client = predict("[]")
+
+      # Two rosters in the fixture league, so one more elimination.
+      assert_includes client.last_prompt, "2 teams remain"
+      assert_includes client.last_prompt, "1 more times"
+    end
+
+    test "the context carries the pool arithmetic" do
+      _, client = predict("[]")
+
+      assert_includes client.last_prompt, "released_when_a_team_is_chopped"
+      assert_includes client.last_prompt, "chops_remaining"
+      assert_includes client.last_prompt, "on_waivers_now"
+    end
+
+    test "a standard league gets the standard objective instead" do
+      @league.update!(settings: { "type" => 0 })
+      _, client = predict("[]")
+
+      assert_not_includes client.last_prompt, "guillotine"
+      assert_includes client.last_prompt, "Standard league"
     end
   end
 end

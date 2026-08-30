@@ -6,13 +6,14 @@
 class WaiverClaim < ApplicationRecord
   belongs_to :league
   belongs_to :roster
+  belongs_to :waiver_prediction_run
   belongs_to :add_player, class_name: "Player"
   belongs_to :drop_player, class_name: "Player", optional: true
 
   validates :week, :amount, :priority, presence: true
   validates :amount, numericality: { greater_than_or_equal_to: 0, only_integer: true }
   validates :priority, numericality: { greater_than: 0, only_integer: true }
-  validates :priority, uniqueness: { scope: [ :roster_id, :week ] }
+  validates :priority, uniqueness: { scope: [ :waiver_prediction_run_id, :roster_id ] }
 
   scope :for_week, ->(week) { where(week: week) }
   scope :in_priority_order, -> { order(:priority) }

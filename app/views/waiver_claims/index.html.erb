@@ -1,6 +1,47 @@
 <% content_for :title, "Predicted bids — #{@league.display_name}" %>
+<% if @in_progress %>
+  <%# Cheapest possible progress: the async adapter has nothing to poll. %>
+  <% content_for :head do %><meta http-equiv="refresh" content="15"><% end %>
+<% end %>
 
 <%= render "leagues/header", league: @league, section: :waiver_claims %>
+
+<div class="run-bar">
+  <div>
+    <% if @in_progress %>
+      <span class="tag waivers">Running</span>
+      <span class="muted">
+        Started <%= time_ago_in_words(@in_progress.started_at) %> ago &middot;
+        this page refreshes itself.
+      </span>
+    <% elsif @run %>
+      <span class="muted">
+        Week <%= @run.week %> &middot;
+        <%= @run.completed? ? "predicted" : "failed" %>
+        <%= time_ago_in_words(@run.finished_at || @run.started_at) %> ago
+        <% if @run.teams_predicted.positive? %>
+          &middot; <%= pluralize(@run.teams_predicted, "team") %>
+          <% if @run.teams_failed.positive? %>
+            <span class="tag injury"><%= @run.teams_failed %> failed</span>
+          <% end %>
+          &middot; <%= @run.model %>
+          &middot; $<%= number_with_precision(@run.cost_usd, precision: 2) %>
+        <% end %>
+        <% if @run.failed? %>
+          <span class="tag injury">Failed</span> <%= @run.error %>
+        <% end %>
+      </span>
+    <% else %>
+      <span class="muted">No run for week <%= @week %> yet.</span>
+    <% end %>
+  </div>
+
+  <%= button_to "Predict bids", predict_league_waiver_claims_path(@league, week: @week),
+                class: ("secondary" if @in_progress),
+                disabled: @in_progress.present? || @on_waivers.zero?,
+                data: { turbo_confirm: "Run the model over all #{@league.rosters.count} teams? " \
+                                       "The last run cost about $0.80." } %>
+</div>
 
 <% if @weeks.many? %>
   <div class="filters">
@@ -15,14 +56,15 @@
 <% if @claims.empty? %>
   <div class="panel">
     <p class="muted">
-      No predictions for week <%= @week %> yet.
       <% if @on_waivers.zero? %>
         Nobody is on waivers in this league right now &mdash; there is nothing to bid on
         until a player is dropped or a team is chopped.
+      <% elsif @in_progress %>
+        Working through <%= pluralize(@league.rosters.count, "team") %>&hellip;
       <% else %>
-        <%= pluralize(@on_waivers, "player") %> on waivers.
-        Run <code>bin/rails "waivers:predict[<%= @league.sleeper_league_id %>]"</code>
-        to generate them.
+        <%= pluralize(@on_waivers, "player") %> on waivers and no predictions for
+        week <%= @week %> yet. Hit Predict bids, or run
+        <code>bin/rails "waivers:predict[<%= @league.sleeper_league_id %>]"</code>.
       <% end %>
     </p>
   </div>
@@ -83,9 +125,6 @@
   </div>
 
   <p class="muted">
-    Predicted by <%= @claims.first.model %> on
-    <%= l(@claims.first.generated_at, format: :short) %>.
-    These are forecasts of what other managers will do, not claims submitted
-    anywhere.
+    Forecasts of what other managers will do. Nothing here is submitted anywhere.
   </p>
 <% end %>

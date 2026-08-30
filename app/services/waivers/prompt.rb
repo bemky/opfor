@@ -15,23 +15,52 @@ module Waivers
       ]
     JSON
 
-    GUILLOTINE_OBJECTIVE = <<~TEXT.freeze
-      This is a guillotine league: there are no head-to-head matchups. Every
-      week the lowest-scoring team is eliminated and its roster is released.
-      The objective is therefore survival, not margin -- a manager needs to
-      clear the weekly floor, not to win. That changes bidding in ways worth
-      being explicit about:
+    def guillotine_objective
+      roster_size = Array(league.roster_positions).size
+      teams = context.dig(:league, :teams_remaining).to_i
 
-      - Points above the floor are worth far less than points that lift a team
-        off it. A team projected last should bid aggressively; a comfortable
-        team should hoard.
-      - FAAB has no salvage value to an eliminated manager, so a team in real
-        danger this week rationally spends a large share of what is left.
-      - Rest-of-season value matters less than it would in a normal league,
-        and less the closer a team is to the floor.
-      - Every rival is reasoning the same way, so the contested players are
-        the ones that move several teams off the floor at once.
-    TEXT
+      <<~TEXT
+        This is a guillotine league. There are no head-to-head matchups and no
+        playoffs. Every week the single lowest-scoring team is eliminated, and
+        its entire roster -- all #{roster_size} players -- is released onto the
+        waiver wire for the following week. #{teams} teams remain, so that will
+        happen roughly #{[ teams - 1, 0 ].max} more times.
+
+        Two forces pull against each other, and the tension between them is the
+        whole game.
+
+        SAFETY NOW. FAAB has no salvage value to an eliminated manager. Every
+        dollar a chopped team was saving is burned. A team sitting near the
+        floor should therefore spend heavily this week, because a dollar it
+        keeps is a dollar it may never get to use.
+
+        POWER LATER. Every chop does two things at once: it dumps a full
+        roster of established starters onto waivers, and it removes a bidder.
+        The pool improves and the competition thins at the same time, so the
+        same dollar buys strictly more next week than it does this week. This
+        week's candidates are the leftovers of a league that is still full;
+        next week's include somebody's actual starting lineup.
+
+        Overspend on a marginal upgrade now and you are outbid later when
+        genuinely better players land. Hoard while sitting on the floor and
+        there is no later.
+
+        Consequences worth reasoning through:
+
+        - The floor rises every week. Survivors absorb the released talent, so
+          the score needed to avoid last place climbs as the league shrinks.
+          Being comfortable this week does not mean being comfortable in three.
+        - Points above the floor are nearly worthless; points that lift a team
+          off it are worth almost anything. Bids should scale with how much
+          danger a team is in, not with a player's raw projection.
+        - A manager's willingness to pay tracks how many weeks they expect to
+          survive. A team near the bottom is discounting the future steeply. A
+          team near the top is bidding for the endgame and can wait.
+        - Every rival reasons the same way. The contested players are the ones
+          that lift several teams off the floor at once, and the safe teams are
+          the ones keeping dry powder for the richer pools to come.
+      TEXT
+    end
 
     STANDARD_OBJECTIVE = <<~TEXT.freeze
       Standard league. The objective is to maximise expected points and
@@ -62,7 +91,7 @@ module Waivers
 
     def user
       <<~TEXT
-        #{league.guillotine? ? GUILLOTINE_OBJECTIVE : STANDARD_OBJECTIVE}
+        #{league.guillotine? ? guillotine_objective : STANDARD_OBJECTIVE}
         Predict the waiver claims this team will submit this week.
 
         Rules:
@@ -76,7 +105,13 @@ module Waivers
         - A drop is required only when there is no free bench slot. Prefer
           dropping the lowest-projected bench player.
         - Return between 0 and 5 claims. An empty array is a valid and often
-          correct answer for a comfortable team with little to gain.
+          correct answer: a safe team with little to gain this week is usually
+          right to keep its budget for the deeper pool coming after the next
+          chop.
+        - Bid what this manager will actually bid, not what a spreadsheet says
+          is optimal. Sizing should be legible as a human decision -- round
+          numbers, a premium for a recognisable name, reluctance to drop a
+          player they drafted.
         - priority is unique per claim, starting at 1.
 
         Return an array of waiver wire claims with exactly this shape:

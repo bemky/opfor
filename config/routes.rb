@@ -18,7 +18,9 @@ Rails.application.routes.draw do
 
     resources :teams, only: [ :index ]
     resources :free_agents, only: [ :index ]
-    resources :waiver_claims, only: [ :index ]
+    resources :waiver_claims, only: [ :index ] do
+      collection { post :predict }
+    end
   end
 
   root "managers#new"

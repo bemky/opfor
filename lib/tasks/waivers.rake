@@ -5,11 +5,18 @@ namespace :waivers do
     league = League.find_by!(sleeper_league_id: league_id)
     week = args[:week].presence&.to_i
 
-    count = PredictWaiverClaimsJob.new.perform(league, week: week)
-    puts "Predicted #{count} claims for #{league.display_name}"
+    week ||= SleeperSync::Import.new.current_week
+    if (existing = WaiverPredictionRun.current_for(league, week))
+      abort("A run for week #{week} started #{existing.started_at} is still going.")
+    end
 
-    WaiverClaim.where(league: league).includes(:roster, :add_player, :drop_player)
-               .costliest_first.each do |claim|
+    run = WaiverPredictionRun.create!(league: league, week: week, started_at: Time.current)
+    PredictWaiverClaimsJob.new.perform(run)
+    puts "Predicted #{run.claims_count} claims for #{league.display_name} " \
+         "(#{run.teams_predicted} teams, #{run.teams_failed} failed, $#{run.cost_usd})"
+
+    run.waiver_claims.includes(:roster, :add_player, :drop_player)
+       .costliest_first.each do |claim|
       puts format("  %-22s $%-4d %-22s drop %-22s (p%d)", claim.roster.name, claim.amount,
                   claim.add_player.name, claim.drop_player&.name || "—", claim.priority)
     end

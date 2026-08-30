@@ -87,6 +87,11 @@ module Waivers
         bench_slots: Array(league.roster_positions).count("BN"),
         season_faab_budget: league.waiver_budget,
         waiver_processes_on: waiver_processes_on&.to_date&.iso8601,
+        waiver_pool: {
+          on_waivers_now: candidates.values.sum(&:size),
+          released_when_a_team_is_chopped: Array(league.roster_positions).size,
+          chops_remaining: [ teams.size - 1, 0 ].max
+        },
         scoring_note: "Projected points below are already scored with this league's own settings."
       }
     end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_150000) do
   create_table "league_players", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "last_added_at"
@@ -216,13 +216,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_140000) do
     t.integer "roster_id", null: false
     t.date "set_on"
     t.datetime "updated_at", null: false
+    t.integer "waiver_prediction_run_id", null: false
     t.integer "week", null: false
     t.index ["add_player_id"], name: "index_waiver_claims_on_add_player_id"
     t.index ["drop_player_id"], name: "index_waiver_claims_on_drop_player_id"
     t.index ["league_id", "week"], name: "index_waiver_claims_on_league_id_and_week"
     t.index ["league_id"], name: "index_waiver_claims_on_league_id"
-    t.index ["roster_id", "week", "priority"], name: "index_waiver_claims_on_roster_id_and_week_and_priority", unique: true
     t.index ["roster_id"], name: "index_waiver_claims_on_roster_id"
+    t.index ["waiver_prediction_run_id", "roster_id", "priority"], name: "index_waiver_claims_on_run_roster_priority", unique: true
+    t.index ["waiver_prediction_run_id"], name: "index_waiver_claims_on_waiver_prediction_run_id"
+  end
+
+  create_table "waiver_prediction_runs", force: :cascade do |t|
+    t.integer "claims_count", default: 0, null: false
+    t.decimal "cost_usd", precision: 8, scale: 4, default: "0.0"
+    t.datetime "created_at", null: false
+    t.text "error"
+    t.datetime "finished_at"
+    t.integer "league_id", null: false
+    t.string "model"
+    t.datetime "started_at", null: false
+    t.string "status", default: "running", null: false
+    t.integer "teams_failed", default: 0, null: false
+    t.integer "teams_predicted", default: 0, null: false
+    t.integer "teams_total", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.integer "week", null: false
+    t.index ["league_id", "week", "started_at"], name: "idx_on_league_id_week_started_at_6d583cea43"
+    t.index ["league_id"], name: "index_waiver_prediction_runs_on_league_id"
   end
 
   add_foreign_key "league_players", "leagues"
@@ -242,4 +263,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_140000) do
   add_foreign_key "waiver_claims", "players", column: "add_player_id"
   add_foreign_key "waiver_claims", "players", column: "drop_player_id"
   add_foreign_key "waiver_claims", "rosters"
+  add_foreign_key "waiver_claims", "waiver_prediction_runs"
+  add_foreign_key "waiver_prediction_runs", "leagues"
 end

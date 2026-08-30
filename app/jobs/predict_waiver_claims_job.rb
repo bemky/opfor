@@ -3,28 +3,62 @@
 # One model call per team, run serially -- eighteen teams at a few seconds
 # each is a couple of minutes, and running them in parallel would only trade
 # that for rate limits.
+#
+# Takes a WaiverPredictionRun rather than a league: the run is what makes a
+# second invocation safe. Claims are written against it, so a half-finished
+# pass is never read as the current picture, and .start_for refuses to open a
+# second run while one is genuinely in flight.
 class PredictWaiverClaimsJob < ApplicationJob
   queue_as :default
 
-  def perform(league, week: nil, client: nil)
+  # Opens a run and enqueues the work, or returns the run already going.
+  # Returns [run, started] so a caller can tell the difference.
+  def self.start_for(league, week: nil)
     week ||= SleeperSync::Import.new.current_week
-    snapshot = Waivers::Snapshot.new(league, week: week)
+    existing = WaiverPredictionRun.current_for(league, week)
+    return [ existing, false ] if existing
+
+    run = WaiverPredictionRun.create!(league: league, week: week, started_at: Time.current)
+    perform_later(run)
+    [ run, true ]
+  end
+
+  def perform(run, client: nil)
+    league = run.league
+    snapshot = Waivers::Snapshot.new(league, week: run.week)
 
     unless snapshot.any_candidates?
+      run.complete!(teams_total: league.rosters.count)
       Rails.logger.info("[waivers] #{league.display_name}: nobody on waivers, nothing to predict")
-      return 0
+      return run
     end
 
-    predictor = Waivers::Predictor.new(snapshot, **(client ? { client: client } : {}))
+    predictor = Waivers::Predictor.new(snapshot, run: run, **(client ? { client: client } : {}))
+    predicted = failed = claims = 0
+    cost = 0.0
+    model = nil
 
-    league.rosters.sum do |roster|
-      claims = predictor.call(roster)
-      Rails.logger.info("[waivers] #{roster.name}: #{claims.size} claims")
-      claims.size
+    league.rosters.each do |roster|
+      rows = predictor.call(roster)
+      predicted += 1
+      claims += rows.size
+      # Billed per call, not per claim: a team predicted to sit the week out
+      # cost exactly as much to ask as one that bid five times.
+      cost += predictor.last_response.cost_usd.to_f
+      model ||= predictor.last_response.model
+      Rails.logger.info("[waivers] #{roster.name}: #{rows.size} claims")
     rescue Claude::Error => e
       # One manager's prediction failing should not lose the other seventeen.
+      failed += 1
       Rails.logger.error("[waivers] #{roster.name}: #{e.message}")
-      0
     end
+
+    run.complete!(teams_total: league.rosters.count, teams_predicted: predicted,
+                  teams_failed: failed, claims_count: claims,
+                  cost_usd: cost.round(4), model: model)
+    run
+  rescue StandardError => e
+    run.fail!(e.message)
+    raise
   end
 end
