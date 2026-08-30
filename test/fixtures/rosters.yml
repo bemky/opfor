@@ -1,0 +1,19 @@
+ben:
+  league: faab
+  team: ben
+  sleeper_roster_id: 1
+  owner_sleeper_user_id: "200000000000000001"
+  wins: 3
+  losses: 1
+  points_for: 421.5
+  waiver_budget_used: 35
+
+rival:
+  league: faab
+  team: rival
+  sleeper_roster_id: 2
+  owner_sleeper_user_id: "200000000000000002"
+  wins: 2
+  losses: 2
+  points_for: 388.25
+  waiver_budget_used: 0

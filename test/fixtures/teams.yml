@@ -1,0 +1,12 @@
+ben:
+  league: faab
+  manager: ben
+  sleeper_user_id: "200000000000000001"
+  display_name: benehmke
+  team_name: Opfor
+
+rival:
+  league: faab
+  manager: rival
+  sleeper_user_id: "200000000000000002"
+  display_name: The Rival

@@ -1,0 +1,6 @@
+free_wr_adds:
+  player: free_wr
+  trend_type: add
+  lookback_hours: 24
+  count: 4821
+  captured_at: <%= 1.hour.ago.to_fs(:db) %>

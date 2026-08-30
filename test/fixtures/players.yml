@@ -1,0 +1,31 @@
+rostered_rb:
+  sleeper_player_id: "4034"
+  first_name: Rostered
+  last_name: Back
+  full_name: Rostered Back
+  search_full_name: rosteredback
+  position: RB
+  nfl_team: KC
+  active: true
+  search_rank: 12
+
+free_wr:
+  sleeper_player_id: "5849"
+  first_name: Free
+  last_name: Receiver
+  full_name: Free Receiver
+  search_full_name: freereceiver
+  position: WR
+  nfl_team: BUF
+  active: true
+  search_rank: 240
+
+retired_te:
+  sleeper_player_id: "1234"
+  first_name: Retired
+  last_name: End
+  full_name: Retired End
+  search_full_name: retiredend
+  position: TE
+  active: false
+  search_rank: 9000

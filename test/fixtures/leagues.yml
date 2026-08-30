@@ -1,0 +1,18 @@
+faab:
+  sleeper_league_id: "1000000000000000001"
+  name: The Opfor League
+  season: "2025"
+  sport: nfl
+  status: in_season
+  total_rosters: 2
+  waiver_type: 2
+  waiver_budget: 100
+
+rolling:
+  sleeper_league_id: "1000000000000000002"
+  name: Rolling Waivers League
+  season: "2025"
+  sport: nfl
+  status: in_season
+  total_rosters: 2
+  waiver_type: 0
