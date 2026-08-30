@@ -26,11 +26,22 @@ given without spending a call.
 Free agents are excluded on purpose. A manager who wanted one could already have taken
 him for nothing, so only players still clearing waivers are biddable.
 
-The model is reached through `Claude::Cli`, which shells out to the Claude Code binary
-and needs no API key. Every invocation re-sends Claude Code's own system prompt and
-tools — roughly 28k tokens of overhead on a trivial call — so an HTTP adapter against
-the Anthropic API is the right move if this runs at volume. Callers only depend on
-`#complete(prompt:, system:)`, so that swap is one line.
+The model is `Gemini::Client`, keyed from `Rails.application.credentials.gemini.api_key`.
+The claim schema is sent as Gemini's `responseSchema`, so the model is constrained to
+emit conforming JSON rather than merely asked to. `Claude::Cli` implements the same
+`#complete(prompt:, system:, schema:)` and can be swapped in via `Waivers.client=`.
+
+### Scoring the predictions
+
+`rake 'waivers:actual[league_id]'` pulls the claims a league really submitted.
+Sleeper returns losing claims as well as winning ones, and both are kept — a failed bid
+is the counterfactual that says what it took to win.
+
+Each actual claim is matched to a prediction for the same team, week and added player.
+A matching drop makes it `exact`, a different drop `partial`, and `outcome_ratio`
+records the signed share by which the real bid beat ours (predicted $100, actual $110
+→ `0.1`). Those results feed back into later predictions as a price anchor: what this
+league pays, what this manager pays, and how far our last guesses for them were off.
 
 ### A note on projections
 
