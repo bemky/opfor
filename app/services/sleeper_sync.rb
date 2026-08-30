@@ -34,4 +34,13 @@ module SleeperSync
   def self.research_client=(client)
     @research_client = client
   end
+
+  # The GraphQL endpoint, which is where per-league player state lives.
+  def self.graph_client
+    @graph_client ||= Sleeper::Graph.new
+  end
+
+  def self.graph_client=(client)
+    @graph_client = client
+  end
 end

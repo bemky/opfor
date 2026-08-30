@@ -38,6 +38,7 @@
           <th>Pos</th>
           <th>Team</th>
           <th>Status</th>
+          <th>Available</th>
           <th class="num">Next wk</th>
           <th class="num">ROS</th>
           <th class="num">Rost %</th>
@@ -49,13 +50,14 @@
         <% @free_agents.each do |player| %>
           <tr>
             <td><%= player.name %></td>
-            <td><%= player.position %></td>
+            <td><%= position_badge(player.position) %></td>
             <td class="muted"><%= player.nfl_team || "FA" %></td>
             <td>
               <% if player.injured? %>
                 <span class="tag injury"><%= player.injury_status %></span>
               <% end %>
             </td>
+            <td><%= availability_badge(player) %></td>
             <td class="num <%= "muted" unless @sort == "next_week" %>">
               <%= player.next_week_points ? number_with_precision(player.next_week_points, precision: 1) : "—" %>
             </td>

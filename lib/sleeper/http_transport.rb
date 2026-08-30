@@ -18,11 +18,23 @@ module Sleeper
 
     # Returns the response body as a String, or raises a Sleeper::Error.
     def get(uri)
+      with_retries { perform(uri) }
+    end
+
+    # For Sleeper's GraphQL endpoint, which is the only surface that needs a
+    # body. +json+ is sent as-is.
+    def post(uri, json)
+      with_retries { perform(uri, body: json) }
+    end
+
+    private
+
+    def with_retries
       attempt = 0
 
       begin
         attempt += 1
-        perform(uri)
+        yield
       rescue RateLimitedError, ServerError, ConnectionError => e
         raise e if attempt >= max_attempts
 
@@ -31,10 +43,15 @@ module Sleeper
       end
     end
 
-    private
-
-    def perform(uri)
-      request = Net::HTTP::Get.new(uri)
+    def perform(uri, body: nil)
+      request = if body
+                  Net::HTTP::Post.new(uri).tap do |post|
+                    post["Content-Type"] = "application/json"
+                    post.body = body
+                  end
+      else
+                  Net::HTTP::Get.new(uri)
+      end
       request["Accept"] = "application/json"
       request["User-Agent"] = USER_AGENT
 

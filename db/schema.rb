@@ -10,7 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_130000) do
+  create_table "league_players", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "last_added_at"
+    t.datetime "last_started_at"
+    t.integer "league_id", null: false
+    t.integer "player_id", null: false
+    t.json "settings", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.datetime "waiver_clears_at"
+    t.index ["league_id", "player_id"], name: "index_league_players_on_league_id_and_player_id", unique: true
+    t.index ["league_id", "waiver_clears_at"], name: "index_league_players_on_league_id_and_waiver_clears_at"
+    t.index ["league_id"], name: "index_league_players_on_league_id"
+    t.index ["player_id"], name: "index_league_players_on_player_id"
+  end
+
   create_table "league_projections", force: :cascade do |t|
     t.datetime "computed_at", null: false
     t.datetime "created_at", null: false
@@ -187,6 +202,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_120000) do
     t.index ["manager_id"], name: "index_teams_on_manager_id"
   end
 
+  add_foreign_key "league_players", "leagues"
+  add_foreign_key "league_players", "players"
   add_foreign_key "league_projections", "leagues"
   add_foreign_key "league_projections", "players"
   add_foreign_key "player_ownerships", "players"

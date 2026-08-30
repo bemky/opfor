@@ -44,6 +44,16 @@ class Player < ApplicationRecord
     )
   }
 
+  # Joins this league's per-player state, for the waiver clear time.
+  # Exposes #waiver_clears_at on each row.
+  scope :with_league_availability, ->(league) {
+    condition = sanitize_sql_array([
+      "LEFT OUTER JOIN league_players ON league_players.player_id = players.id " \
+      "AND league_players.league_id = ?", league.id
+    ])
+    joins(condition).select("league_players.waiver_clears_at AS waiver_clears_at")
+  }
+
   # Joins Sleeper's roster% / start% for one week and cohort. Exposes
   # #owned_pct and #started_pct on each row.
   scope :with_ownership, ->(season:, week:, league_type: 0, season_type: "regular") {
@@ -96,6 +106,21 @@ class Player < ApplicationRecord
 
   def rest_of_season_points
     self[:rest_of_season_points]&.to_f if has_attribute?(:rest_of_season_points)
+  end
+
+  # Present only on rows loaded through .with_league_availability.
+  def waiver_clears_at
+    return nil unless has_attribute?(:waiver_clears_at)
+
+    value = self[:waiver_clears_at]
+    value.is_a?(String) ? Time.zone.parse(value) : value
+  end
+
+  # Unrostered players are either on waivers -- a claim costs a sealed FAAB
+  # bid -- or plain free agents, who cost nothing. The clear time is what
+  # separates them, and it lapses on its own.
+  def on_waivers?
+    waiver_clears_at.present? && waiver_clears_at.future?
   end
 
   # Present only on rows loaded through .with_ownership.

@@ -55,6 +55,7 @@ class FreeAgentsController < ApplicationController
             .with_league_projection(@league)
             .with_ownership(season: @league.season, week: @ownership_week,
                             league_type: @league.sleeper_league_type)
+            .with_league_availability(@league)
 
     ordered(scope).limit(PER_PAGE).offset((@page - 1) * PER_PAGE)
   end

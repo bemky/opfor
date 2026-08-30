@@ -20,6 +20,7 @@ class League < ApplicationRecord
   has_many :roster_players, through: :rosters
   has_many :rostered_players, through: :roster_players, source: :player
   has_many :league_projections, dependent: :delete_all
+  has_many :league_players, dependent: :delete_all
 
   validates :sleeper_league_id, presence: true, uniqueness: true
 

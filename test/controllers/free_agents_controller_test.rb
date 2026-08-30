@@ -226,6 +226,50 @@ class FreeAgentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "p", text: /No projections stored yet/, count: 0
   end
 
+  test "an unrostered player with a future clear time shows as on waivers" do
+    waivers(players(:free_wr), clears_at: 2.days.from_now)
+
+    get league_free_agents_path(@league)
+
+    assert_select "td .tag.waivers", text: "Waivers"
+    assert_select "td", text: /in 2 days/
+  end
+
+  test "a player with no clear time shows as a free agent" do
+    get league_free_agents_path(@league)
+
+    assert_select "td .tag", text: "Free agent"
+    assert_select ".tag.waivers", count: 0
+  end
+
+  test "a clear time in the past shows as a free agent" do
+    waivers(players(:free_wr), clears_at: 1.hour.ago)
+
+    get league_free_agents_path(@league)
+
+    assert_select "td .tag", text: "Free agent"
+    assert_select ".tag.waivers", count: 0
+  end
+
+  test "waiver state from another league does not leak in" do
+    LeaguePlayer.create!(league: leagues(:rolling), player: players(:free_wr),
+                         waiver_clears_at: 2.days.from_now, settings: {})
+
+    get league_free_agents_path(@league)
+
+    assert_select ".tag.waivers", count: 0
+  end
+
+  test "waiver and free agent players stay on one list" do
+    waivers(players(:free_wr), clears_at: 2.days.from_now)
+    create_free_agent("Plain Guy")
+
+    get league_free_agents_path(@league)
+
+    assert_select "tbody tr", count: 2
+    assert_select ".tag.waivers", count: 1
+  end
+
   test "marks the free agents tab as current" do
     get league_free_agents_path(@league)
 
@@ -257,6 +301,11 @@ class FreeAgentsControllerTest < ActionDispatch::IntegrationTest
     PlayerOwnership.create!(player: player, season: @league.season, season_type: "regular",
                             week: week, league_type: league_type, owned: owned,
                             started: started, captured_at: Time.current)
+  end
+
+  def waivers(player, clears_at:)
+    LeaguePlayer.create!(league: @league, player: player,
+                         waiver_clears_at: clears_at, settings: {})
   end
 
   def assert_ordered(first, second)

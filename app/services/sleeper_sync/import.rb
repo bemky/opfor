@@ -2,14 +2,16 @@ module SleeperSync
   # The entry point the controllers and rake tasks use. Orders the individual
   # syncs so the player pool always exists before rosters try to reference it.
   class Import
-    attr_reader :client, :projections_client, :research_client
+    attr_reader :client, :projections_client, :research_client, :graph_client
 
     def initialize(client: SleeperSync.client,
                    projections_client: SleeperSync.projections_client,
-                   research_client: SleeperSync.research_client)
+                   research_client: SleeperSync.research_client,
+                   graph_client: SleeperSync.graph_client)
       @client = client
       @projections_client = projections_client
       @research_client = research_client
+      @graph_client = graph_client
     end
 
     # Looks a manager up by username and pulls their leagues, teams and
@@ -22,6 +24,7 @@ module SleeperSync
       players
       LeagueSync.new(client: client).sync_for_manager(manager, season: season)
       manager.leagues.reload.each do |league|
+        league_players(league)
         ownership(league)
         build_projections(league)
       end
@@ -35,9 +38,16 @@ module SleeperSync
       LeagueSync.new(client: client).sync_by_id(league.sleeper_league_id)
       RosterSync.new(client: client).call(league.reload)
       trends
+      league_players(league)
       ownership(league)
       build_projections(league)
       league.reload
+    end
+
+    # Waiver clear times and other per-league player state. A couple of dozen
+    # rows, so it rides along with every league sync.
+    def league_players(league)
+      LeaguePlayerSync.new(client: graph_client).call(league)
     end
 
     # One small request, so it rides along with every league sync.
