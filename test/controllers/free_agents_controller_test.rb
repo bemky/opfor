@@ -152,6 +152,80 @@ class FreeAgentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a.on", text: "WR"
   end
 
+  test "shows at most twenty free agents per page" do
+    25.times { |i| create_free_agent("Filler #{i}", search_rank: 1000 + i) }
+
+    get league_free_agents_path(@league)
+
+    assert_select "tbody tr", count: 20
+  end
+
+  test "the second page continues where the first left off" do
+    25.times { |i| create_free_agent("Filler #{i}", search_rank: 1000 + i) }
+
+    get league_free_agents_path(@league)
+    first_page = css_select("tbody tr td:first-child").map(&:text)
+
+    get league_free_agents_path(@league, page: 2)
+    second_page = css_select("tbody tr td:first-child").map(&:text)
+
+    assert_equal 6, second_page.size
+    assert_empty first_page & second_page
+  end
+
+  test "reports the range and total" do
+    25.times { |i| create_free_agent("Filler #{i}", search_rank: 1000 + i) }
+
+    get league_free_agents_path(@league, page: 2)
+
+    assert_select ".pagination p", /Showing 21.26 of 26/
+  end
+
+  test "pagination links keep the position filter and sort" do
+    25.times { |i| create_free_agent("Filler #{i}", search_rank: 1000 + i) }
+
+    get league_free_agents_path(@league, sort: "owned", position: "WR")
+
+    assert_select ".pages a[href=?]",
+                  league_free_agents_path(@league, position: "WR", sort: "owned", page: 2)
+  end
+
+  test "changing the sort returns to the first page" do
+    get league_free_agents_path(@league, page: 2)
+
+    assert_select ".filters a[href=?]", league_free_agents_path(@league, sort: "owned")
+  end
+
+  test "a page beyond the end clamps to the last page" do
+    get league_free_agents_path(@league, page: 999)
+
+    assert_response :success
+    assert_select ".pagination p", /Showing 1.1 of 1/
+  end
+
+  test "an unparseable page falls back to the first" do
+    get league_free_agents_path(@league, page: "banana")
+
+    assert_response :success
+    assert_select ".pagination p", /Showing 1/
+  end
+
+  test "no page controls when everything fits on one page" do
+    get league_free_agents_path(@league)
+
+    assert_select ".pagination p", /of 1\b/
+    assert_select ".pages", count: 0
+  end
+
+  test "the missing-projections notice does not depend on the current page" do
+    25.times { |i| create_free_agent("Filler #{i}", search_rank: 1000 + i) }
+    project(players(:free_wr), next_week: 10.0, ros: 40.0)
+
+    get league_free_agents_path(@league, page: 2)
+
+    assert_select "p", text: /No projections stored yet/, count: 0
+  end
+
   test "marks the free agents tab as current" do
     get league_free_agents_path(@league)
 

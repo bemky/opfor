@@ -24,7 +24,7 @@
       No free agents yet &mdash; hit Refresh to pull the player pool from Sleeper.
     </p>
   <% else %>
-    <% if @free_agents.none?(&:next_week_points) %>
+    <% unless @projections_stored %>
       <p class="muted">
         No projections stored yet &mdash; run <code>bin/rails sleeper:projections</code>,
         then refresh this league.
@@ -81,6 +81,9 @@
     </table>
   <% end %>
 </div>
+
+<%= render "free_agents/pagination", league: @league, position: @position, sort: @sort,
+           page: @page, per_page: @per_page, total: @total, total_pages: @total_pages %>
 
 <p class="muted">
   Points are scored with this league's own settings, not a generic PPR total.
