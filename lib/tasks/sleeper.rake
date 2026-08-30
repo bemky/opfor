@@ -42,6 +42,34 @@ namespace :sleeper do
     end
   end
 
+  desc "Snapshot Sleeper-wide roster% / start%: rake 'sleeper:ownership[2026,1,0]'"
+  task :ownership, [ :season, :week, :league_type ] => :environment do |_task, args|
+    import = SleeperSync::Import.new
+    season = args[:season].presence || import.current_season
+    week = (args[:week].presence || import.current_week).to_i
+
+    league_types = if args[:league_type].present?
+                     [ args[:league_type].to_i ]
+    else
+                     League.for_season(season).map(&:sleeper_league_type).uniq.presence || [ 0 ]
+    end
+
+    league_types.each do |league_type|
+      count = SleeperSync::OwnershipSync.new
+                                        .call(season: season, week: week, league_type: league_type)
+      puts "league_type #{league_type}: #{count} players"
+    end
+  end
+
+  desc "Backfill a completed season's weekly ownership: rake 'sleeper:ownership_history[2025,0]'"
+  task :ownership_history, [ :season, :league_type ] => :environment do |_task, args|
+    season = args[:season].presence || abort("Usage: rake 'sleeper:ownership_history[season,league_type]'")
+    league_type = args[:league_type].to_i
+
+    count = SleeperSync::OwnershipSync.new.backfill(season: season, league_type: league_type)
+    puts "Stored #{count} ownership rows for #{season} (league_type #{league_type})"
+  end
+
   desc "Snapshot trending adds and drops"
   task trends: :environment do
     SleeperSync::Import.new.trends

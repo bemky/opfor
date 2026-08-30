@@ -1,6 +1,19 @@
 class League < ApplicationRecord
   FAAB_WAIVER_TYPE = 2
 
+  # Sleeper names flex slots by what they accept.
+  FLEX_SLOTS = {
+    "FLEX" => %w[RB WR TE],
+    "WRRB_FLEX" => %w[RB WR],
+    "WRRB_WRT" => %w[RB WR TE],
+    "REC_FLEX" => %w[WR TE],
+    "SUPER_FLEX" => %w[QB RB WR TE],
+    "IDP_FLEX" => %w[DL LB DB]
+  }.freeze
+
+  # Slots that hold a player but never start one.
+  NON_PLAYING_SLOTS = %w[BN IR TAXI].freeze
+
   has_many :teams, dependent: :destroy
   has_many :rosters, dependent: :destroy
   has_many :managers, through: :teams
@@ -27,6 +40,16 @@ class League < ApplicationRecord
     Player.active.where.not(id: roster_players.select(:player_id))
   end
 
+  # The positions this league actually starts. A league with no K or DEF slot
+  # should never be offered a kicker on the waiver board, however widely
+  # rostered he is everywhere else.
+  def eligible_positions
+    slots = Array(roster_positions) - NON_PLAYING_SLOTS
+    return Player::FANTASY_POSITIONS if slots.empty?
+
+    slots.flat_map { |slot| FLEX_SLOTS[slot] || [ slot ] }.uniq
+  end
+
   def display_name
     name.presence || "League #{sleeper_league_id}"
   end
@@ -34,5 +57,11 @@ class League < ApplicationRecord
   # Applies this league's own scoring to any Sleeper stat line.
   def scoring
     @scoring ||= LeagueScoring.new(scoring_settings)
+  end
+
+  # Sleeper's own league type (0 redraft, 1 keeper, 2 dynasty, and others),
+  # which selects the ownership cohort. Named to stay clear of Rails' `type`.
+  def sleeper_league_type
+    settings["type"].to_i
   end
 end

@@ -96,6 +96,70 @@ class LeaguesControllerTest < ActionDispatch::IntegrationTest
     assert_select "td", text: /55\.0\*/
   end
 
+  test "free agents can be ranked by Sleeper-wide roster percentage" do
+    quiet = create_free_agent("Quiet Guy")
+    own(players(:free_wr), owned: 12.5, started: 4.0)
+    own(quiet, owned: 76.4, started: 51.2)
+
+    get league_path(@league, sort: "owned")
+
+    assert_ordered "Quiet Guy", "Free Receiver"
+    assert_select "a.on", text: "Rostered %"
+    assert_select "td", text: "76.4%"
+  end
+
+  test "free agents can be ranked by started percentage" do
+    stash = create_free_agent("Bench Stash")
+    own(players(:free_wr), owned: 60.0, started: 55.0)
+    own(stash, owned: 90.0, started: 10.0)
+
+    get league_path(@league, sort: "started")
+
+    assert_ordered "Free Receiver", "Bench Stash"
+    assert_select "a.on", text: "Started %"
+  end
+
+  test "ownership is matched to the league's own cohort" do
+    own(players(:free_wr), owned: 12.5, started: 4.0, league_type: 2)
+
+    get league_path(@league, sort: "owned")
+
+    # The league is type 0, so a dynasty-cohort row must not be shown.
+    assert_select "td", text: "12.5%", count: 0
+  end
+
+  test "the board falls back to the latest snapshot week we hold" do
+    own(players(:free_wr), owned: 30.0, started: 10.0, week: 1)
+    own(players(:free_wr), owned: 44.0, started: 22.0, week: 4)
+
+    get league_path(@league, sort: "owned")
+
+    assert_select "td", text: "44.0%"
+    assert_select "td", text: "30.0%", count: 0
+  end
+
+  test "players the league cannot start are kept off the board" do
+    @league.update!(roster_positions: %w[QB RB WR WR FLEX BN])
+    kicker = create_free_agent("Kick Ername", position: "K")
+    own(kicker, owned: 99.9, started: 99.0)
+    own(players(:free_wr), owned: 10.0, started: 2.0)
+
+    get league_path(@league, sort: "owned")
+
+    # Rostered in nearly every Sleeper league, but there is no K slot here.
+    assert_select "td", text: "Kick Ername", count: 0
+    assert_select "td", text: "Free Receiver"
+  end
+
+  test "position filters offer only the positions the league starts" do
+    @league.update!(roster_positions: %w[QB RB WR WR FLEX BN])
+
+    get league_path(@league)
+
+    assert_select ".filters a", text: "TE"
+    assert_select ".filters a", text: "K", count: 0
+  end
+
   test "the position filter keeps the chosen sort" do
     get league_path(@league, position: "WR", sort: "ros")
 
@@ -139,6 +203,12 @@ class LeaguesControllerTest < ActionDispatch::IntegrationTest
                              rest_of_season_points: ros,
                              rest_of_season_estimated: estimated,
                              computed_at: Time.current)
+  end
+
+  def own(player, owned:, started:, week: 1, league_type: 0)
+    PlayerOwnership.create!(player: player, season: @league.season, season_type: "regular",
+                            week: week, league_type: league_type, owned: owned,
+                            started: started, captured_at: Time.current)
   end
 
   def assert_ordered(first, second)

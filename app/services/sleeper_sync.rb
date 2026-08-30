@@ -25,4 +25,13 @@ module SleeperSync
   def self.projections_client=(client)
     @projections_client = client
   end
+
+  # The undocumented roster% / start% API, on a third host again.
+  def self.research_client
+    @research_client ||= Sleeper::Research.new
+  end
+
+  def self.research_client=(client)
+    @research_client = client
+  end
 end

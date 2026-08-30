@@ -6,6 +6,7 @@ class Player < ApplicationRecord
   has_many :rosters, through: :roster_players
   has_many :player_trends, dependent: :destroy
   has_many :player_projections, dependent: :destroy
+  has_many :player_ownerships, dependent: :destroy
   has_many :league_projections, dependent: :destroy
 
   validates :sleeper_player_id, presence: true, uniqueness: true
@@ -44,6 +45,29 @@ class Player < ApplicationRecord
     )
   }
 
+  # Joins Sleeper's roster% / start% for one week and cohort. Exposes
+  # #owned_pct and #started_pct on each row.
+  scope :with_ownership, ->(season:, week:, league_type: 0, season_type: "regular") {
+    condition = sanitize_sql_array([
+      "LEFT OUTER JOIN player_ownerships ON player_ownerships.player_id = players.id " \
+      "AND player_ownerships.season = ? AND player_ownerships.season_type = ? " \
+      "AND player_ownerships.week = ? AND player_ownerships.league_type = ?",
+      season.to_s, season_type, week, league_type
+    ])
+    joins(condition).select(
+      "player_ownerships.owned AS owned_pct",
+      "player_ownerships.started AS started_pct"
+    )
+  }
+
+  # Both require .with_ownership.
+  scope :most_rostered_first, -> {
+    order(Arel.sql("COALESCE(player_ownerships.owned, -1) DESC")).by_search_rank
+  }
+  scope :most_started_first, -> {
+    order(Arel.sql("COALESCE(player_ownerships.started, -1) DESC")).by_search_rank
+  }
+
   # Both require .with_league_projection. Unprojected players sort last
   # rather than dropping out of the board.
   scope :best_next_week_first, -> {
@@ -73,6 +97,23 @@ class Player < ApplicationRecord
 
   def rest_of_season_points
     self[:rest_of_season_points]&.to_f if has_attribute?(:rest_of_season_points)
+  end
+
+  # Present only on rows loaded through .with_ownership.
+  def owned_pct
+    self[:owned_pct]&.to_f if has_attribute?(:owned_pct)
+  end
+
+  def started_pct
+    self[:started_pct]&.to_f if has_attribute?(:started_pct)
+  end
+
+  # Rostered but benched: high means the market is stashing rather than
+  # starting him, which is a cheaper player to win.
+  def stashed_pct
+    return nil if owned_pct.nil? || started_pct.nil?
+
+    owned_pct - started_pct
   end
 
   def rest_of_season_estimated?

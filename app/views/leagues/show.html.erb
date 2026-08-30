@@ -94,6 +94,8 @@
           <th>Status</th>
           <th class="num">Next wk</th>
           <th class="num">ROS</th>
+          <th class="num">Rost %</th>
+          <th class="num">Start %</th>
           <th class="num">Adds (24h)</th>
         </tr>
       </thead>
@@ -118,6 +120,12 @@
                 &mdash;
               <% end %>
             </td>
+            <td class="num <%= "muted" unless @sort == "owned" %>">
+              <%= player.owned_pct ? "#{number_with_precision(player.owned_pct, precision: 1)}%" : "—" %>
+            </td>
+            <td class="num <%= "muted" unless @sort == "started" %>">
+              <%= player.started_pct ? "#{number_with_precision(player.started_pct, precision: 1)}%" : "—" %>
+            </td>
             <td class="num <%= "muted" unless @sort == "trending" %>">
               <%= number_with_delimiter(player.trend_count.to_i) %>
             </td>
@@ -133,6 +141,11 @@
   An asterisk marks a rest-of-season figure prorated from the full-season
   projection, because Sleeper has not published weekly numbers that far out
   for that player.
+  <% if @ownership_week %>
+    Rostered and started percentages are Sleeper-wide for week
+    <%= @ownership_week %>, among leagues of type
+    <%= @league.sleeper_league_type %>.
+  <% end %>
 </p>
 
 <p class="muted">

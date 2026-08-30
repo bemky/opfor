@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_110100) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_120000) do
   create_table "league_projections", force: :cascade do |t|
     t.datetime "computed_at", null: false
     t.datetime "created_at", null: false
@@ -64,6 +64,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_110100) do
     t.string "username"
     t.index ["sleeper_user_id"], name: "index_managers_on_sleeper_user_id", unique: true
     t.index ["username"], name: "index_managers_on_username"
+  end
+
+  create_table "player_ownerships", force: :cascade do |t|
+    t.datetime "captured_at", null: false
+    t.datetime "created_at", null: false
+    t.integer "league_type", default: 0, null: false
+    t.decimal "owned", precision: 5, scale: 1
+    t.integer "player_id", null: false
+    t.string "season", null: false
+    t.string "season_type", default: "regular", null: false
+    t.decimal "started", precision: 5, scale: 1
+    t.datetime "updated_at", null: false
+    t.integer "week", null: false
+    t.index ["player_id", "season", "season_type", "week", "league_type"], name: "index_player_ownerships_on_player_and_period", unique: true
+    t.index ["player_id"], name: "index_player_ownerships_on_player_id"
+    t.index ["season", "season_type", "week", "league_type"], name: "index_player_ownerships_on_period"
   end
 
   create_table "player_projections", force: :cascade do |t|
@@ -173,6 +189,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_110100) do
 
   add_foreign_key "league_projections", "leagues"
   add_foreign_key "league_projections", "players"
+  add_foreign_key "player_ownerships", "players"
   add_foreign_key "player_projections", "players"
   add_foreign_key "player_trends", "players"
   add_foreign_key "roster_players", "players"
