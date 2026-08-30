@@ -1,0 +1,28 @@
+<% content_for :title, "#{@manager.name} — Opfor" %>
+
+<h2><%= @manager.name %>'s leagues</h2>
+
+<% if @leagues.empty? %>
+  <div class="panel">
+    <p class="muted">
+      No leagues found for this season.
+      <%= link_to "Try another username", root_path %>.
+    </p>
+  </div>
+<% else %>
+  <div class="cards">
+    <% @leagues.each do |league| %>
+      <div class="card">
+        <h3><%= link_to league.display_name, league_path(league) %></h3>
+        <p class="muted">
+          <%= league.season %> &middot; <%= league.total_rosters %> teams
+          <% if league.faab? %>
+            &middot; <span class="faab">$<%= league.waiver_budget %> FAAB</span>
+          <% else %>
+            &middot; <span class="tag">rolling waivers</span>
+          <% end %>
+        </p>
+      </div>
+    <% end %>
+  </div>
+<% end %>

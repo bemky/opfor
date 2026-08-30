@@ -1,10 +1,94 @@
-/*
- * This is a manifest file that'll be compiled into application.css.
- *
- * With Propshaft, assets are served efficiently without preprocessing steps. You can still include
- * application-wide styles in this file, but keep in mind that CSS precedence will follow the standard
- * cascading order, meaning styles declared later in the document or manifest will override earlier ones,
- * depending on specificity.
- *
- * Consider organizing styles into separate files for maintainability.
- */
+:root {
+  --bg: #0f1216;
+  --panel: #171c22;
+  --line: #262d36;
+  --text: #e6eaef;
+  --muted: #8d99a8;
+  --accent: #4ea1ff;
+  --good: #4ad991;
+  --warn: #ffb347;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.wrap { max-width: 1000px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+header.site {
+  border-bottom: 1px solid var(--line);
+  padding: 1rem 1.25rem;
+}
+header.site .inner { max-width: 1000px; margin: 0 auto; display: flex; align-items: baseline; gap: 1rem; }
+header.site h1 { font-size: 1.1rem; margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+header.site .tagline { color: var(--muted); font-size: .85rem; }
+
+h2 { font-size: 1.25rem; margin: 2rem 0 .75rem; }
+h2:first-child { margin-top: 0; }
+p.muted, .muted { color: var(--muted); }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.faab { color: var(--good); font-weight: 600; }
+.faab.low { color: var(--warn); }
+
+.tag {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: .05rem .5rem;
+  font-size: .75rem;
+  color: var(--muted);
+}
+.tag.injury { color: var(--warn); border-color: var(--warn); }
+
+form.lookup { display: flex; gap: .5rem; flex-wrap: wrap; }
+input[type="text"] {
+  background: #0b0e12;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: .6rem .75rem;
+  min-width: 16rem;
+}
+button, .button {
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  color: #05121f;
+  cursor: pointer;
+  font-weight: 600;
+  padding: .6rem 1rem;
+}
+button.secondary { background: transparent; border: 1px solid var(--line); color: var(--text); }
+
+.filters { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.filters a { border: 1px solid var(--line); border-radius: 999px; padding: .15rem .7rem; font-size: .85rem; color: var(--muted); }
+.filters a.on { border-color: var(--accent); color: var(--accent); }
+
+.flash { border-radius: 8px; padding: .7rem 1rem; margin-bottom: 1rem; }
+.flash.alert { background: #3a1f22; border: 1px solid #6d3138; }
+.flash.notice { background: #12291f; border: 1px solid #23553f; }
+
+.cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+.card h3 { margin: 0 0 .25rem; font-size: 1rem; }

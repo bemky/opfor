@@ -24,6 +24,19 @@
   </head>
 
   <body>
-    <%= yield %>
+    <header class="site">
+      <div class="inner">
+        <h1><%= link_to "Opfor", root_path %></h1>
+        <span class="tagline">FAAB bid predictions for your Sleeper league</span>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <% flash.each do |type, message| %>
+        <div class="flash <%= type == "alert" ? "alert" : "notice" %>"><%= message %></div>
+      <% end %>
+
+      <%= yield %>
+    </main>
   </body>
 </html>
