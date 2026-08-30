@@ -10,7 +10,34 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_160000) do
+  create_table "actual_waiver_claims", force: :cascade do |t|
+    t.integer "add_player_id", null: false
+    t.integer "amount", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.integer "drop_player_id"
+    t.integer "league_id", null: false
+    t.string "outcome"
+    t.decimal "outcome_ratio", precision: 8, scale: 4
+    t.datetime "processed_at"
+    t.integer "roster_id", null: false
+    t.integer "sequence"
+    t.string "sleeper_transaction_id", null: false
+    t.string "status", null: false
+    t.datetime "submitted_at"
+    t.datetime "updated_at", null: false
+    t.integer "waiver_claim_id"
+    t.integer "week", null: false
+    t.index ["add_player_id"], name: "index_actual_waiver_claims_on_add_player_id"
+    t.index ["drop_player_id"], name: "index_actual_waiver_claims_on_drop_player_id"
+    t.index ["league_id", "week"], name: "index_actual_waiver_claims_on_league_id_and_week"
+    t.index ["league_id"], name: "index_actual_waiver_claims_on_league_id"
+    t.index ["roster_id", "week"], name: "index_actual_waiver_claims_on_roster_id_and_week"
+    t.index ["roster_id"], name: "index_actual_waiver_claims_on_roster_id"
+    t.index ["sleeper_transaction_id", "add_player_id"], name: "index_actual_waiver_claims_on_transaction_and_player", unique: true
+    t.index ["waiver_claim_id"], name: "index_actual_waiver_claims_on_waiver_claim_id"
+  end
+
   create_table "league_players", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "last_added_at"
@@ -246,6 +273,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_150000) do
     t.index ["league_id"], name: "index_waiver_prediction_runs_on_league_id"
   end
 
+  add_foreign_key "actual_waiver_claims", "leagues"
+  add_foreign_key "actual_waiver_claims", "players", column: "add_player_id"
+  add_foreign_key "actual_waiver_claims", "players", column: "drop_player_id"
+  add_foreign_key "actual_waiver_claims", "rosters"
+  add_foreign_key "actual_waiver_claims", "waiver_claims"
   add_foreign_key "league_players", "leagues"
   add_foreign_key "league_players", "players"
   add_foreign_key "league_projections", "leagues"

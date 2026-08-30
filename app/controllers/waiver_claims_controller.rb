@@ -6,8 +6,11 @@ class WaiverClaimsController < ApplicationController
     @run = displayed_run
     @in_progress = WaiverPredictionRun.current_for(@league, @week)
     @claims = (@run&.waiver_claims || WaiverClaim.none)
-              .includes(:roster, :add_player, :drop_player).costliest_first
+              .includes(:roster, :add_player, :drop_player, :actual_waiver_claim)
+              .costliest_first
     @by_roster = @claims.group_by(&:roster)
+    @unpredicted = @league.actual_waiver_claims.for_week(@week).unpredicted
+                          .includes(:roster, :add_player).costliest_first
     @weeks = @league.waiver_prediction_runs.distinct.pluck(:week).sort
     @on_waivers = Player.on_waivers_in(@league).count
   end

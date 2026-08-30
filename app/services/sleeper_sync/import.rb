@@ -40,8 +40,16 @@ module SleeperSync
       trends
       league_players(league)
       ownership(league)
+      actual_claims(league)
       build_projections(league)
       league.reload
+    end
+
+    # What the league really bid, once waivers have processed. Cheap: one
+    # request per week.
+    def actual_claims(league, through_week: nil)
+      WaiverTransactionSync.new(client: client)
+                           .backfill(league, through_week: through_week || current_week)
     end
 
     # Waiver clear times and other per-league player state. A couple of dozen

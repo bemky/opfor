@@ -78,7 +78,7 @@
           <th>Adds</th>
           <th>Drops</th>
           <th class="num">Pri</th>
-          <th class="num">FAAB left</th>
+          <th class="num">Actual</th>
           <th>Reasoning</th>
         </tr>
       </thead>
@@ -93,13 +93,47 @@
             </td>
             <td class="muted"><%= claim.drop_player&.name || "—" %></td>
             <td class="num"><%= claim.priority %></td>
-            <td class="num muted">$<%= claim.roster.faab_remaining %></td>
+            <td class="num"><%= actual_outcome(claim.actual_waiver_claim) %></td>
             <td class="muted"><%= claim.rationale %></td>
           </tr>
         <% end %>
       </tbody>
     </table>
   </div>
+
+  <% if @unpredicted.any? %>
+    <h2>Claims we did not see coming</h2>
+
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Team</th>
+            <th class="num">Bid</th>
+            <th>Player</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @unpredicted.each do |actual| %>
+            <tr>
+              <td><%= actual.roster.name %></td>
+              <td class="num faab">$<%= actual.amount %></td>
+              <td>
+                <%= actual.add_player.name %>
+                <%= position_badge(actual.add_player.position) %>
+              </td>
+              <td>
+                <span class="tag<%= " injury" if actual.lost? %>">
+                  <%= actual.won? ? "won" : "lost" %>
+                </span>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
 
   <h2>By team</h2>
 

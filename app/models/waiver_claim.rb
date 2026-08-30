@@ -9,6 +9,8 @@ class WaiverClaim < ApplicationRecord
   belongs_to :waiver_prediction_run
   belongs_to :add_player, class_name: "Player"
   belongs_to :drop_player, class_name: "Player", optional: true
+  # What really happened, once waivers processed and the claim was matched.
+  has_one :actual_waiver_claim, dependent: :nullify
 
   validates :week, :amount, :priority, presence: true
   validates :amount, numericality: { greater_than_or_equal_to: 0, only_integer: true }

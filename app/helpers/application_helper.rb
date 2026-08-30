@@ -27,6 +27,26 @@ module ApplicationHelper
     ], " ")
   end
 
+  # What a team really bid, against what we predicted. The deviation is the
+  # number worth reading: +0.1 means the real bid came in ten percent over
+  # our guess.
+  def actual_outcome(actual)
+    return tag.span("—", class: "muted") if actual.nil?
+
+    parts = [ tag.span("$#{actual.amount}", class: "faab") ]
+    parts << tag.span(actual.won? ? "won" : "lost",
+                      class: "tag#{' injury' if actual.lost?}")
+    if actual.outcome_ratio
+      ratio = actual.outcome_ratio.to_f
+      parts << tag.span(number_to_percentage(ratio * 100, precision: 0, format: "%n%"),
+                        class: "muted nowrap",
+                        title: "Predicted $#{actual.predicted_amount}")
+    end
+    parts << tag.span(actual.outcome, class: "tag") if actual.outcome == ActualWaiverClaim::PARTIAL
+
+    safe_join(parts, " ")
+  end
+
   def position_badge(position)
     label = position.to_s.upcase
     return tag.span("—", class: "muted") if label.blank?
