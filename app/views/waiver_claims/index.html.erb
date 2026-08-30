@@ -21,16 +21,17 @@
         <%= time_ago_in_words(@run.finished_at || @run.started_at) %> ago
         <% if @run.teams_predicted.positive? %>
           &middot; <%= pluralize(@run.teams_predicted, "team") %>
-          <% if @run.teams_failed.positive? %>
-            <span class="tag injury"><%= @run.teams_failed %> failed</span>
-          <% end %>
           &middot; <%= @run.model %>
           &middot; $<%= number_with_precision(@run.cost_usd, precision: 2) %>
         <% end %>
-        <% if @run.failed? %>
-          <span class="tag injury">Failed</span> <%= @run.error %>
+        <% if @run.teams_failed.positive? %>
+          &middot; <span class="tag injury"><%= @run.teams_failed %> of
+          <%= @run.teams_total %> failed</span>
         <% end %>
       </span>
+      <% if @run.error.present? %>
+        <p class="muted error-detail"><%= @run.error %></p>
+      <% end %>
     <% else %>
       <span class="muted">No run for week <%= @week %> yet.</span>
     <% end %>
@@ -61,6 +62,9 @@
         until a player is dropped or a team is chopped.
       <% elsif @in_progress %>
         Working through <%= pluralize(@league.rosters.count, "team") %>&hellip;
+      <% elsif @run&.failed? %>
+        Every team failed on the last run, so there is nothing to show.
+        The reason is above &mdash; fix that and predict again.
       <% else %>
         <%= pluralize(@on_waivers, "player") %> on waivers and no predictions for
         week <%= @week %> yet. Hit Predict bids, or run

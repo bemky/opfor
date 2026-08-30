@@ -37,6 +37,10 @@ class PredictWaiverClaimsJob < ApplicationJob
     predicted = failed = claims = 0
     cost = 0.0
     model = nil
+    # Kept so the run can say *why* it went nowhere. Counting failures
+    # without recording one leaves the page reporting an empty result with no
+    # way to tell a quiet week from a broken API key.
+    reasons = []
 
     league.rosters.each do |roster|
       rows = predictor.call(roster)
@@ -50,12 +54,14 @@ class PredictWaiverClaimsJob < ApplicationJob
     rescue *Waivers.recoverable_errors => e
       # One manager's prediction failing should not lose the other seventeen.
       failed += 1
+      reasons << "#{e.class.name.demodulize}: #{e.message}"
       Rails.logger.error("[waivers] #{roster.name}: #{e.message}")
     end
 
-    run.complete!(teams_total: league.rosters.count, teams_predicted: predicted,
+    run.finish!({ teams_total: league.rosters.count, teams_predicted: predicted,
                   teams_failed: failed, claims_count: claims,
-                  cost_usd: cost.round(4), model: model)
+                  cost_usd: cost.round(4), model: model },
+                error: reasons.tally.max_by(&:last)&.first)
     run
   rescue StandardError => e
     run.fail!(e.message)

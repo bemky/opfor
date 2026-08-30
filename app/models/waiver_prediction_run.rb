@@ -44,7 +44,18 @@ class WaiverPredictionRun < ApplicationRecord
     update!(attributes.merge(status: "completed", finished_at: Time.current))
   end
 
-  def fail!(message)
-    update!(status: "failed", error: message.to_s.first(1000), finished_at: Time.current)
+  def fail!(message, attributes = {})
+    update!(attributes.merge(status: "failed", error: message.to_s.first(1000),
+                             finished_at: Time.current))
+  end
+
+  # A run where nothing was predicted is not a completion, whatever the
+  # individual failures were.
+  def finish!(attributes, error: nil)
+    if attributes[:teams_predicted].to_i.zero? && attributes[:teams_failed].to_i.positive?
+      fail!(error || "every team failed", attributes)
+    else
+      complete!(attributes.merge(error: error))
+    end
   end
 end

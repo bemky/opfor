@@ -91,6 +91,33 @@ class WaiverClaimsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".run-bar", /did not answer/
   end
 
+  test "a run where every team failed explains itself instead of showing nothing" do
+    put_on_waivers
+    run_for(status: "failed", teams_total: 18, teams_failed: 18,
+            error: "ConfigurationError: No gemini.api_key in Rails credentials")
+
+    get league_waiver_claims_path(@league)
+
+    assert_select ".error-detail", /No gemini.api_key/
+    assert_select ".tag.injury", /18 of 18 failed/
+    assert_select "p", /Every team failed/
+    # And must not read like a week nobody has predicted yet.
+    assert_select "p", text: /Hit Predict bids/, count: 0
+  end
+
+  test "partial failures are reported alongside the claims that landed" do
+    run = run_for(teams_total: 18, teams_predicted: 17, teams_failed: 1,
+                  cost_usd: 0.75, model: "gemini-2.5-flash",
+                  error: "ResponseError: Quota exceeded")
+    claim(run)
+
+    get league_waiver_claims_path(@league)
+
+    assert_select ".tag.injury", /1 of 18 failed/
+    assert_select ".error-detail", /Quota exceeded/
+    assert_select "tbody tr td.faab", text: "$30"
+  end
+
   test "predict starts a run and enqueues the job" do
     put_on_waivers
 

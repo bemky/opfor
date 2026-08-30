@@ -77,6 +77,66 @@ class PredictWaiverClaimsJobTest < ActiveJob::TestCase
     assert_equal 1, run.claims_count
   end
 
+  test "a run where every team failed is failed, not completed" do
+    put_on_waivers(players(:free_wr))
+    client = StubLlmClient.new(->(_) { raise Gemini::ConfigurationError, "No gemini.api_key" })
+    run = new_run
+
+    PredictWaiverClaimsJob.new.perform(run, client: client)
+
+    assert run.reload.failed?, "a run that predicted nothing should not report success"
+    assert_equal 0, run.teams_predicted
+    assert_equal 2, run.teams_failed
+    assert_equal 2, run.teams_total
+  end
+
+  test "the run records why the teams failed" do
+    put_on_waivers(players(:free_wr))
+    client = StubLlmClient.new(->(_) { raise Gemini::ConfigurationError, "No gemini.api_key" })
+
+    run = new_run
+    PredictWaiverClaimsJob.new.perform(run, client: client)
+
+    assert_match "No gemini.api_key", run.reload.error
+    assert_match "ConfigurationError", run.error
+  end
+
+  test "the most common failure is the one reported" do
+    put_on_waivers(players(:free_wr))
+    # A third roster, so one failure mode can actually outnumber another.
+    Roster.create!(league: @league, sleeper_roster_id: 3)
+    calls = 0
+    client = StubLlmClient.new(lambda { |_|
+      calls += 1
+      raise(Gemini::ConfigurationError, "no key") if calls > 1
+
+      raise Waivers::PredictionError, "one-off parse problem"
+    })
+
+    run = new_run
+    PredictWaiverClaimsJob.new.perform(run, client: client)
+
+    assert_match "no key", run.reload.error
+  end
+
+  test "a partly failed run still completes" do
+    put_on_waivers(players(:free_wr))
+    calls = 0
+    client = StubLlmClient.new(lambda { |_|
+      calls += 1
+      raise(Gemini::ConfigurationError, "no key") if calls == 1
+
+      JSON.generate([ { "add_player_id" => "5849", "amount" => 5, "priority" => 1 } ])
+    })
+
+    run = new_run
+    PredictWaiverClaimsJob.new.perform(run, client: client)
+
+    assert run.reload.completed?
+    assert_equal 1, run.teams_failed
+    assert_match "no key", run.error
+  end
+
   test "an unexpected failure marks the run failed and re-raises" do
     put_on_waivers(players(:free_wr))
     client = StubLlmClient.new(->(_) { raise ArgumentError, "kaboom" })

@@ -154,6 +154,12 @@ nav.tabs a.on { color: var(--accent); border-bottom-color: var(--accent); }
   margin-bottom: 1.25rem;
 }
 .run-bar button[disabled] { opacity: .45; cursor: not-allowed; }
+.run-bar .error-detail {
+  margin: .4rem 0 0;
+  font-size: .82rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--warn);
+}
 
 .pagination {
   display: flex;
